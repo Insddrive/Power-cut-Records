@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1339,7 +1338,9 @@
           tableWrap.className = 'overflow-x-auto rounded-xl border-2 border-slate-300 bg-white shadow-sm';
 
           let rowsHtml = '';
+          const totalLogsCount = activeLogs.length;
           activeLogs.forEach(function (log, idx) {
+            const serialNum = totalLogsCount - idx;
             const runCell = log.prevReading === null
               ? '<span class="text-slate-400 font-bold">Start</span>'
               : '<span class="text-emerald-700 font-extrabold">+' + formatHMSCompact(log.diffDecimal) + '</span>';
@@ -1348,7 +1349,7 @@
 
             rowsHtml +=
               '<tr class="border-b border-slate-200 last:border-b-0">' +
-                '<td class="py-3 px-3 font-bold text-slate-500 text-sm sm:text-base">' + (idx + 1) + '</td>' +
+                '<td class="py-3 px-3 font-bold text-slate-500 text-sm sm:text-base">' + serialNum + '</td>' +
                 '<td class="py-3 px-3 whitespace-nowrap">' +
                   '<div class="text-sm sm:text-base font-bold text-slate-900">' + formatDateDisplay(log.date) + '</div>' +
                   '<div class="text-xs sm:text-sm font-semibold text-slate-500">' + formatTimeDisplay(log.time) + '</div>' +
@@ -1426,7 +1427,9 @@
             : '');
         container.appendChild(totalSummaryBox);
 
+        const totalFilteredCount = filtered.length;
         filtered.forEach(function (rec, idx) {
+          const serialNum = totalFilteredCount - idx;
           const gen = normalizeGeneratorLabel(rec.generator);
           const genBadgeClass = gen === GEN_1000
             ? 'bg-amber-100 text-amber-800 border-amber-300'
@@ -1438,7 +1441,7 @@
           item.innerHTML =
             '<div class="flex items-center justify-between border-b border-slate-200 pb-1.5 gap-2">' +
               '<div class="flex items-center gap-2">' +
-                '<span class="text-base font-bold text-slate-500">#' + (idx + 1) + '</span>' +
+                '<span class="text-base font-bold text-slate-500">#' + serialNum + '</span>' +
                 '<span class="px-2 py-0.5 rounded-md border text-xs font-extrabold ' + genBadgeClass + '">' + gen + '</span>' +
               '</div>' +
               '<span class="text-base sm:text-lg font-extrabold ' + durColorClass + '">' + formatDurationReadable(rec.durationMinutes) + '</span>' +
@@ -1459,98 +1462,167 @@
           return;
         }
         const jsPDF = window.jspdf.jsPDF;
-        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const margin = 40;
-        let y = 48;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();   // 595.28 pt
+        const pageHeight = doc.internal.pageSize.getHeight(); // 841.89 pt
+        const margin = 20;
+        const colGap = 14;
+        const colWidth = (pageWidth - margin * 2 - colGap) / 2; // ~270.64 pt per half
+        const bottomLimit = pageHeight - 20;
 
         const genDate = formatDateDisplay(getTodayDateObj()) + ' ' + formatTimeDisplay(getCurrentTimeObj());
 
-        // PDF Export for Generator Run Time (500 kVA or 1000 kVA) when in fullscreen mode
+        // ==================== PDF MODE B: 500 kVA & 1000 kVA GENERATOR RUN TIME (CHRONOLOGICAL 1..N, 2 COLUMNS ON A4) ====================
         if (state.largeViewMode === 'genset-meter') {
           const activeGen = state.activeMeterGen;
           const activeLogs = getActiveMeterLogs();
+          // Reverse so oldest/first reading (Start) is #1 and latest reading is #N
+          const ascLogs = activeLogs.slice().reverse();
 
+          let y = 26;
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(18);
+          doc.setFontSize(14);
           doc.setTextColor(15, 23, 42);
           doc.text('P cut Record - ' + activeGen + ' Run Time', margin, y);
-          y += 18;
 
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(10);
+          doc.setFontSize(8.5);
           doc.setTextColor(100, 116, 139);
-          doc.text('Generated: ' + genDate, margin, y);
-          y += 20;
+          doc.text('Generated: ' + genDate, pageWidth - margin, y, { align: 'right' });
+          y += 10;
 
-          if (activeLogs.length === 0) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(13);
-            doc.text('No generator readings saved for ' + activeGen + '.', margin, y);
-          } else {
-            let totalDiff = 0;
-            activeLogs.forEach(function (m) { totalDiff += (m.diffDecimal || 0); });
-            totalDiff = Math.round(totalDiff * 1000) / 1000;
-
-            const asc = activeLogs.slice().reverse();
-            const firstVal = asc[0].prevReading !== null && asc[0].prevReading !== undefined ? asc[0].prevReading : asc[0].reading;
-            const lastVal = asc[asc.length - 1].reading;
-
-            doc.setFillColor(241, 245, 249);
-            doc.setDrawColor(15, 23, 42);
-            doc.roundedRect(margin, y, pageWidth - margin * 2, 48, 6, 6, 'FD');
+          if (ascLogs.length === 0) {
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(12);
-            doc.setTextColor(5, 150, 105);
-            doc.text(activeGen + ' Total Run Time: ' + formatHMSCompact(totalDiff), margin + 12, y + 19);
-            doc.setFontSize(11);
-            doc.setTextColor(15, 23, 42);
-            doc.text('Start Reading: ' + formatMeterReadingNumber(firstVal, activeGen) + '     End Reading: ' + formatMeterReadingNumber(lastVal, activeGen), margin + 12, y + 38);
-            y += 64;
+            doc.setTextColor(100, 116, 139);
+            doc.text('No generator readings saved for ' + activeGen + '.', margin, y + 16);
+          } else {
+            let totalDiff = 0;
+            ascLogs.forEach(function (m) { totalDiff += (m.diffDecimal || 0); });
+            totalDiff = Math.round(totalDiff * 1000) / 1000;
 
-            // Table Header
-            doc.setFillColor(226, 232, 240);
-            doc.rect(margin, y, pageWidth - margin * 2, 24, 'F');
+            const firstVal = ascLogs[0].prevReading !== null && ascLogs[0].prevReading !== undefined ? ascLogs[0].prevReading : ascLogs[0].reading;
+            const lastVal = ascLogs[ascLogs.length - 1].reading;
+
+            // Compact Full-Width Summary Banner
+            doc.setFillColor(241, 245, 249);
+            doc.setDrawColor(15, 23, 42);
+            doc.roundedRect(margin, y, pageWidth - margin * 2, 26, 4, 4, 'FD');
+
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10);
-            doc.setTextColor(15, 23, 42);
-            doc.text('#', margin + 10, y + 16);
-            doc.text('Date & Time', margin + 40, y + 16);
-            doc.text('Meter Reading', margin + 200, y + 16);
-            doc.text('Converted', margin + 300, y + 16);
-            doc.text('Run Time', margin + 415, y + 16);
-            y += 24;
+            doc.setFontSize(9.5);
+            doc.setTextColor(5, 150, 105);
+            doc.text(activeGen + ' Total Run Time: ' + formatHMSCompact(totalDiff), margin + 8, y + 16.5);
 
-            activeLogs.forEach(function (log, idx) {
-              if (y + 26 > pageHeight - 40) {
-                doc.addPage();
-                y = 48;
-              }
-              doc.setDrawColor(226, 232, 240);
-              doc.line(margin, y + 24, pageWidth - margin, y + 24);
-              doc.setFont('helvetica', 'normal');
-              doc.setFontSize(10);
-              doc.setTextColor(71, 85, 105);
-              doc.text(String(idx + 1), margin + 10, y + 16);
+            doc.setTextColor(15, 23, 42);
+            doc.text(
+              'Start (#1): ' + formatMeterReadingNumber(firstVal, activeGen) +
+              '   |   End (#' + ascLogs.length + '): ' + formatMeterReadingNumber(lastVal, activeGen) +
+              '   |   Readings: ' + ascLogs.length,
+              pageWidth - margin - 8,
+              y + 16.5,
+              { align: 'right' }
+            );
+            y += 34;
+
+            const headerH = 18;
+            const rowH = 19;
+
+            function drawMeterColHeader(colIdx, topY) {
+              const x0 = margin + colIdx * (colWidth + colGap);
+              doc.setFillColor(226, 232, 240);
+              doc.setDrawColor(148, 163, 184);
+              doc.rect(x0, topY, colWidth, headerH, 'FD');
 
               doc.setFont('helvetica', 'bold');
+              doc.setFontSize(8);
               doc.setTextColor(15, 23, 42);
-              doc.text(formatDateDisplay(log.date) + ' ' + formatTimeDisplay(log.time), margin + 40, y + 16);
-              doc.text(formatMeterReadingNumber(log.reading, activeGen), margin + 200, y + 16);
+              doc.text('#', x0 + 4, topY + 12);
+              doc.text('Date & Time', x0 + 24, topY + 12);
+              doc.text('Meter (Time)', x0 + 118, topY + 12);
+              doc.text('Run Time', x0 + colWidth - 4, topY + 12, { align: 'right' });
+            }
 
-              doc.setTextColor(37, 99, 235);
-              doc.text(formatHMSCompact(log.reading), margin + 300, y + 16);
+            let curPageTopY = y;
+            const rowsPerColFirstPage = Math.max(1, Math.floor((bottomLimit - (curPageTopY + headerH)) / rowH));
+            const nextPageStartTopY = 26;
+            const rowsPerColNextPage = Math.max(1, Math.floor((bottomLimit - (nextPageStartTopY + headerH)) / rowH));
 
-              if (log.prevReading === null) {
-                doc.setTextColor(148, 163, 184);
-                doc.text('Start', margin + 415, y + 16);
-              } else {
-                doc.setTextColor(5, 150, 105);
-                doc.text('+' + formatHMSCompact(log.diffDecimal), margin + 415, y + 16);
+            let idx = 0;
+            let pageIndex = 0;
+
+            while (idx < ascLogs.length) {
+              if (pageIndex > 0) {
+                doc.addPage();
+                curPageTopY = nextPageStartTopY;
               }
-              y += 24;
-            });
+              const maxRowsInCol = pageIndex === 0 ? rowsPerColFirstPage : rowsPerColNextPage;
+
+              // Draw vertical center divider line between the 2 halves of the A4 page
+              const dividerX = margin + colWidth + colGap / 2;
+              doc.setDrawColor(203, 213, 225);
+              doc.line(dividerX, curPageTopY, dividerX, bottomLimit);
+
+              for (let col = 0; col < 2 && idx < ascLogs.length; col++) {
+                drawMeterColHeader(col, curPageTopY);
+                const x0 = margin + col * (colWidth + colGap);
+                let rowY = curPageTopY + headerH;
+
+                for (let r = 0; r < maxRowsInCol && idx < ascLogs.length; r++) {
+                  const log = ascLogs[idx];
+                  const serial = idx + 1;
+
+                  if (r % 2 === 1) {
+                    doc.setFillColor(248, 250, 252);
+                    doc.rect(x0, rowY, colWidth, rowH, 'F');
+                  }
+                  doc.setDrawColor(226, 232, 240);
+                  doc.rect(x0, rowY, colWidth, rowH, 'S');
+
+                  const textY = rowY + 12.5;
+
+                  // Serial # (1 to N)
+                  doc.setFont('helvetica', 'bold');
+                  doc.setFontSize(8);
+                  doc.setTextColor(71, 85, 105);
+                  doc.text(String(serial), x0 + 4, textY);
+
+                  // Date & Time
+                  doc.setFont('helvetica', 'bold');
+                  doc.setFontSize(7.8);
+                  doc.setTextColor(15, 23, 42);
+                  doc.text(formatDateDisplay(log.date) + ' ' + formatTimeDisplay(log.time), x0 + 24, textY);
+
+                  // Meter Reading + Converted HMS
+                  const readingStr = formatMeterReadingNumber(log.reading, activeGen);
+                  doc.setFont('helvetica', 'bold');
+                  doc.setFontSize(8);
+                  doc.setTextColor(15, 23, 42);
+                  doc.text(readingStr, x0 + 118, textY);
+
+                  const readingW = doc.getTextWidth(readingStr);
+                  doc.setFont('helvetica', 'normal');
+                  doc.setFontSize(7.2);
+                  doc.setTextColor(37, 99, 235);
+                  doc.text('(' + formatHMSCompact(log.reading) + ')', x0 + 118 + readingW + 3, textY);
+
+                  // Run Time
+                  doc.setFont('helvetica', 'bold');
+                  doc.setFontSize(8);
+                  if (log.prevReading === null) {
+                    doc.setTextColor(100, 116, 139);
+                    doc.text('Start', x0 + colWidth - 4, textY, { align: 'right' });
+                  } else {
+                    doc.setTextColor(5, 150, 105);
+                    doc.text('+' + formatHMSCompact(log.diffDecimal), x0 + colWidth - 4, textY, { align: 'right' });
+                  }
+
+                  rowY += rowH;
+                  idx++;
+                }
+              }
+              pageIndex++;
+            }
           }
 
           const safeGenName = activeGen.replace(/\s+/g, '_');
@@ -1559,86 +1631,153 @@
           return;
         }
 
-        // PDF Export for Power Cut Records
+        // ==================== PDF MODE A: POWER CUT RECORDS (CHRONOLOGICAL 1..N, 2 COLUMNS ON A4) ====================
         const filtered = getFilteredRecords();
+        // Reverse so oldest/first power cut is #1 and latest is #N
+        const ascRecords = filtered.slice().reverse();
         const filterTitle = state.generatorFilter === 'ALL' ? 'All Generators (500 kVA & 1000 kVA)' : state.generatorFilter + ' Generator';
 
+        let y = 26;
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(18);
+        doc.setFontSize(14);
         doc.setTextColor(15, 23, 42);
         doc.text('P cut Record - ' + filterTitle, margin, y);
-        y += 18;
 
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
+        doc.setFontSize(8.5);
         doc.setTextColor(100, 116, 139);
-        doc.text('Generated: ' + genDate, margin, y);
-        y += 18;
+        doc.text('Generated: ' + genDate, pageWidth - margin, y, { align: 'right' });
+        y += 10;
 
-        if (filtered.length === 0) {
+        if (ascRecords.length === 0) {
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(13);
+          doc.setFontSize(12);
           doc.setTextColor(100, 116, 139);
-          doc.text('No power cut records found.', margin, y);
+          doc.text('No power cut records found.', margin, y + 16);
         } else {
           let totalAllMinutes = 0;
           let total500Minutes = 0;
           let total1000Minutes = 0;
-          filtered.forEach(function (r) {
+          ascRecords.forEach(function (r) {
             const m = r.durationMinutes || 0;
             totalAllMinutes += m;
             if (normalizeGeneratorLabel(r.generator) === GEN_1000) total1000Minutes += m;
             else total500Minutes += m;
           });
 
-          const summaryHeight = state.generatorFilter === 'ALL' ? 50 : 32;
+          const summaryH = state.generatorFilter === 'ALL' ? 36 : 24;
           doc.setFillColor(241, 245, 249);
           doc.setDrawColor(15, 23, 42);
-          doc.roundedRect(margin, y, pageWidth - margin * 2, summaryHeight, 6, 6, 'FD');
+          doc.roundedRect(margin, y, pageWidth - margin * 2, summaryH, 4, 4, 'FD');
+
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(12);
+          doc.setFontSize(9.5);
           doc.setTextColor(15, 23, 42);
-          doc.text('Total: ' + formatDurationReadable(totalAllMinutes), margin + 12, y + 20);
+          doc.text('Total Duration: ' + formatDurationReadable(totalAllMinutes) + '   (Records: 1 to ' + ascRecords.length + ')', margin + 8, y + 15);
 
           if (state.generatorFilter === 'ALL') {
-            doc.setFontSize(11);
+            doc.setFontSize(8.5);
             doc.setTextColor(37, 99, 235);
-            doc.text('500 kVA: ' + formatDurationReadable(total500Minutes), margin + 12, y + 38);
+            doc.text('500 kVA: ' + formatDurationReadable(total500Minutes), margin + 8, y + 29);
             doc.setTextColor(217, 119, 6);
-            doc.text('1000 kVA: ' + formatDurationReadable(total1000Minutes), margin + 260, y + 38);
+            doc.text('1000 kVA: ' + formatDurationReadable(total1000Minutes), margin + 220, y + 29);
           }
 
-          y += summaryHeight + 14;
+          y += summaryH + 8;
 
-          filtered.forEach(function (rec, idx) {
-            if (y + 78 > pageHeight - 40) {
-              doc.addPage();
-              y = 48;
-            }
+          const headerH = 18;
+          const rowH = 26;
 
-            const gen = normalizeGeneratorLabel(rec.generator);
-            doc.setFillColor(255, 255, 255);
-            doc.setDrawColor(203, 213, 225);
-            doc.roundedRect(margin, y, pageWidth - margin * 2, 68, 6, 6, 'FD');
+          function drawPowerCutColHeader(colIdx, topY) {
+            const x0 = margin + colIdx * (colWidth + colGap);
+            doc.setFillColor(226, 232, 240);
+            doc.setDrawColor(148, 163, 184);
+            doc.rect(x0, topY, colWidth, headerH, 'FD');
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(11);
-            if (gen === GEN_1000) {
-              doc.setTextColor(180, 83, 9);
-            } else {
-              doc.setTextColor(29, 78, 216);
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text('#', x0 + 4, topY + 12);
+            doc.text('Gen', x0 + 22, topY + 12);
+            doc.text('Off / On Date & Time', x0 + 62, topY + 12);
+            doc.text('Duration', x0 + colWidth - 4, topY + 12, { align: 'right' });
+          }
+
+          let curPageTopY = y;
+          const rowsPerColFirstPage = Math.max(1, Math.floor((bottomLimit - (curPageTopY + headerH)) / rowH));
+          const nextPageStartTopY = 26;
+          const rowsPerColNextPage = Math.max(1, Math.floor((bottomLimit - (nextPageStartTopY + headerH)) / rowH));
+
+          let idx = 0;
+          let pageIndex = 0;
+
+          while (idx < ascRecords.length) {
+            if (pageIndex > 0) {
+              doc.addPage();
+              curPageTopY = nextPageStartTopY;
             }
-            doc.text('#' + (idx + 1) + '  [' + gen + ']   ' + formatDurationReadable(rec.durationMinutes), margin + 12, y + 19);
+            const maxRowsInCol = pageIndex === 0 ? rowsPerColFirstPage : rowsPerColNextPage;
 
-            doc.setFontSize(10.5);
-            doc.setTextColor(220, 38, 38);
-            doc.text('Off:  ' + formatDateDisplay(rec.cutDate) + '   ' + formatTimeDisplay(rec.cutTime), margin + 12, y + 38);
+            // Vertical center divider between the 2 columns
+            const dividerX = margin + colWidth + colGap / 2;
+            doc.setDrawColor(203, 213, 225);
+            doc.line(dividerX, curPageTopY, dividerX, bottomLimit);
 
-            doc.setTextColor(5, 150, 105);
-            doc.text('On:   ' + formatDateDisplay(rec.restoredDate) + '   ' + formatTimeDisplay(rec.restoredTime), margin + 12, y + 55);
+            for (let col = 0; col < 2 && idx < ascRecords.length; col++) {
+              drawPowerCutColHeader(col, curPageTopY);
+              const x0 = margin + col * (colWidth + colGap);
+              let rowY = curPageTopY + headerH;
 
-            y += 76;
-          });
+              for (let r = 0; r < maxRowsInCol && idx < ascRecords.length; r++) {
+                const rec = ascRecords[idx];
+                const serial = idx + 1;
+                const gen = normalizeGeneratorLabel(rec.generator);
+
+                if (r % 2 === 1) {
+                  doc.setFillColor(248, 250, 252);
+                  doc.rect(x0, rowY, colWidth, rowH, 'F');
+                }
+                doc.setDrawColor(226, 232, 240);
+                doc.rect(x0, rowY, colWidth, rowH, 'S');
+
+                // Serial # (1 to N)
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8);
+                doc.setTextColor(71, 85, 105);
+                doc.text(String(serial), x0 + 4, rowY + 15);
+
+                // Generator badge text
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.5);
+                if (gen === GEN_1000) {
+                  doc.setTextColor(180, 83, 9);
+                  doc.text('1000kVA', x0 + 22, rowY + 15);
+                } else {
+                  doc.setTextColor(29, 78, 216);
+                  doc.text('500kVA', x0 + 22, rowY + 15);
+                }
+
+                // Off & On compact 2 lines inside the row
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.4);
+                doc.setTextColor(220, 38, 38);
+                doc.text('Off: ' + formatDateDisplay(rec.cutDate) + ' ' + formatTimeDisplay(rec.cutTime), x0 + 62, rowY + 10.5);
+
+                doc.setTextColor(5, 150, 105);
+                doc.text('On:  ' + formatDateDisplay(rec.restoredDate) + ' ' + formatTimeDisplay(rec.restoredTime), x0 + 62, rowY + 21);
+
+                // Duration
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8);
+                doc.setTextColor(15, 23, 42);
+                doc.text(formatDurationShort(rec.durationMinutes), x0 + colWidth - 4, rowY + 15, { align: 'right' });
+
+                rowY += rowH;
+                idx++;
+              }
+            }
+            pageIndex++;
+          }
         }
 
         doc.save('P_cut_Record_' + getCurrentDateTimeStampForFilename() + '.pdf');
@@ -1997,7 +2136,9 @@
           return;
         }
 
-        filtered.forEach(function (rec) {
+        const totalFilteredRecords = filtered.length;
+        filtered.forEach(function (rec, idx) {
+          const serialNum = totalFilteredRecords - idx;
           const gen = normalizeGeneratorLabel(rec.generator);
           const genBadgeClass = gen === GEN_1000
             ? 'bg-amber-100 text-amber-800 border-amber-300'
@@ -2016,6 +2157,7 @@
           const leftBadgeGroup = document.createElement('div');
           leftBadgeGroup.className = 'flex items-center gap-2';
           leftBadgeGroup.innerHTML =
+            '<span class="text-xs font-extrabold text-slate-500">#' + serialNum + '</span>' +
             '<span class="px-2 py-0.5 rounded border text-xs font-bold ' + genBadgeClass + '">' + gen + '</span>' +
             '<span class="text-sm font-bold ' + durColorClass + '">' + formatDurationReadable(rec.durationMinutes) + '</span>';
 
@@ -2489,10 +2631,11 @@
         table.innerHTML =
           '<thead>' +
             '<tr class="bg-slate-100 text-xs font-bold uppercase text-slate-500 border-b border-slate-200">' +
-              '<th class="py-2 px-2.5">Date / Time</th>' +
-              '<th class="py-2 px-2.5">Meter</th>' +
-              '<th class="py-2 px-2.5">Run Time</th>' +
-              '<th class="py-2 px-2 text-right"></th>' +
+              '<th class="py-2 px-2">#</th>' +
+              '<th class="py-2 px-2">Date / Time</th>' +
+              '<th class="py-2 px-2">Meter</th>' +
+              '<th class="py-2 px-2">Run Time</th>' +
+              '<th class="py-2 px-1.5 text-right"></th>' +
             '</tr>' +
           '</thead>';
 
@@ -2500,15 +2643,22 @@
         tbody.className = 'divide-y divide-slate-200 text-xs';
 
         const subColor = state.activeMeterGen === GEN_1000 ? 'text-amber-700' : 'text-blue-600';
+        const totalMeterLogs = activeLogs.length;
 
-        activeLogs.forEach(function (log) {
+        activeLogs.forEach(function (log, idx) {
+          const serialNum = totalMeterLogs - idx;
           const isEditingThis = state.editingMeterId === log.id;
           const tr = document.createElement('tr');
           tr.className = isEditingThis ? 'bg-amber-50' : 'bg-white hover:bg-slate-50';
 
+          // Col 0: Chronological Serial Number (Start = 1 at bottom, Latest = N at top)
+          const tdSerial = document.createElement('td');
+          tdSerial.className = 'py-2.5 px-2 whitespace-nowrap align-middle font-extrabold text-slate-500 text-xs';
+          tdSerial.textContent = String(serialNum);
+
           // Col 1: Date & Time
           const tdDate = document.createElement('td');
-          tdDate.className = 'py-2.5 px-2.5 whitespace-nowrap align-middle';
+          tdDate.className = 'py-2.5 px-2 whitespace-nowrap align-middle';
           tdDate.innerHTML =
             '<div class="font-bold text-slate-800 text-sm leading-tight">' + formatDateShort(log.date) + '</div>' +
             '<div class="text-xs text-slate-500 leading-tight mt-0.5">' + formatTimeDisplay(log.time) + '</div>';
@@ -2565,6 +2715,7 @@
           actWrap.appendChild(btnDelete);
           tdActions.appendChild(actWrap);
 
+          tr.appendChild(tdSerial);
           tr.appendChild(tdDate);
           tr.appendChild(tdMeter);
           tr.appendChild(tdRun);
