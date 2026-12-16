@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="P cut Record" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>P cut Record</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    html {
+      font-size: 16px !important;
+      -webkit-text-size-adjust: 100% !important;
+      -moz-text-size-adjust: 100% !important;
+      text-size-adjust: 100% !important;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    button, input, select {
+      font-size: inherit;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 text-sm min-h-screen flex flex-col">
+
+  <!-- Header: Global JSON Download/Upload on Top + 3 Main Tabs -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+    <div class="max-w-md mx-auto px-3 py-2 space-y-2">
+      <!-- Top Bar: App Title & Whole-App JSON Backup / Restore -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 pl-0.5">
+          <span class="text-sm font-extrabold tracking-tight text-slate-900">P cut Record</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500 border border-slate-200">v6</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnDownloadJson" type="button" title="Download App JSON Backup" aria-label="Download JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 flex items-center gap-1.5 text-xs font-bold transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>JSON</span>
+          </button>
+          <button id="btnUploadJson" type="button" title="Upload App JSON Backup" aria-label="Upload JSON" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 flex items-center gap-1.5 text-xs font-bold transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>JSON</span>
+          </button>
+          <input id="inputJsonFile" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- 3 Main Tabs: 500 kVA | 1000 kVA | Time Addition Calculator -->
+      <nav class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg" aria-label="Main Navigation">
+        <button id="tabBtnGensetMeter" type="button" role="tab" aria-selected="true" class="py-2 px-1 rounded-md text-xs leading-tight font-bold transition-all bg-blue-600 text-white shadow-sm text-center">
+          500 kVA
+        </button>
+        <button id="tabBtnGenset1000" type="button" role="tab" aria-selected="false" class="py-2 px-1 rounded-md text-xs leading-tight font-semibold transition-all text-slate-600 hover:text-slate-900 text-center">
+          1000 kVA
+        </button>
+        <button id="tabBtnTimeCalc" type="button" role="tab" aria-selected="false" class="py-2 px-1 rounded-md text-xs leading-tight font-semibold transition-all text-slate-600 hover:text-slate-900 text-center">
+          Time Addition Calculator
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-md w-full mx-auto px-3 py-3 space-y-3">
+
+    <!-- ==================== TAB 1 & 2: GENERATOR RUN TIME + POWER CUT (500 kVA: 1/100 hr | 1000 kVA: 1/10 hr) ==================== -->
+    <section id="panelGensetMeter" role="tabpanel" class="space-y-3">
+
+      <!-- Generator Meter Reading Input Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2.5">
+        <div id="meterEditBanner" class="hidden flex items-center justify-between bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+          <span class="text-xs font-semibold text-amber-800">Editing</span>
+          <button id="btnCancelMeterEdit" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Cancel</button>
+        </div>
+
+        <!-- Active Generator Mode Indicator Badge (500 kVA = 1/100 hr vs 1000 kVA = 1/10 hr) -->
+        <div id="meterActiveModeBar" class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200">
+          <span id="meterActiveGenTitle" class="text-xs font-extrabold text-blue-800">500 kVA</span>
+          <span id="meterActiveDivisionBadge" class="text-xs font-semibold text-blue-700">1 Hour = 100 Parts (0.01 = 36s)</span>
+        </div>
+
+        <!-- Date & Time Side by Side -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnMeterDate" type="button" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-300 text-left transition">
+            <span id="labelMeterDate" class="text-sm font-bold text-slate-900 whitespace-nowrap">25 Oct 2026</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </button>
+          <button id="btnMeterTime" type="button" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-300 text-left transition">
+            <span id="labelMeterTime" class="text-sm font-bold text-slate-900 whitespace-nowrap">10:30 AM</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Decimal Meter Reading Input & Live Converted Box (Required) -->
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <div class="col-span-5">
+            <input id="inputMeterReading" type="number" step="0.01" min="0" placeholder="737.46" aria-label="Meter Reading" required class="w-full bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-lg px-2.5 py-2 text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none" />
+          </div>
+          <div class="col-span-7 px-3 py-2 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-between gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+            <span id="meterLiveConvertedDisplay" class="text-sm font-bold text-slate-900 truncate">0h 0m 0s</span>
+          </div>
+        </div>
+
+        <!-- Merged Power Cut Off / On Section -->
+        <div class="pt-1.5 border-t border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Power Cut (Off / On)</span>
+            <span id="meterCutDurationPill" class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-800 whitespace-nowrap">Cut: 0h 0m</span>
+          </div>
+
+          <div id="meterPowerCutFields" class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-red-600 mb-0.5" for="btnMeterCutDate">Power Cut Date (Off)</label>
+                <button id="btnMeterCutDate" type="button" class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg bg-red-50/50 hover:bg-red-50 border border-red-200 text-left transition">
+                  <span id="labelMeterCutDate" class="text-xs font-bold text-red-700 whitespace-nowrap">Select Date</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </button>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-red-600 mb-0.5" for="btnMeterCutTime">Power Cut Time (Off)</label>
+                <button id="btnMeterCutTime" type="button" class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg bg-red-50/50 hover:bg-red-50 border border-red-200 text-left transition">
+                  <span id="labelMeterCutTime" class="text-xs font-bold text-red-700 whitespace-nowrap">Select Time</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-emerald-700 mb-0.5" for="btnMeterRestoredDate">Power Restored Date (On)</label>
+                <button id="btnMeterRestoredDate" type="button" class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200 text-left transition">
+                  <span id="labelMeterRestoredDate" class="text-xs font-bold text-emerald-700 whitespace-nowrap">Select Date</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </button>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-emerald-700 mb-0.5" for="btnMeterRestoredTime">Power Restored Time (On)</label>
+                <button id="btnMeterRestoredTime" type="button" class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200 text-left transition">
+                  <span id="labelMeterRestoredTime" class="text-xs font-bold text-emerald-700 whitespace-nowrap">Select Time</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Validation Alert -->
+        <div id="meterValidationAlert" class="hidden px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium" role="alert">
+          <span id="meterValidationText">Enter valid reading</span>
+        </div>
+
+        <!-- Save Reading & Clear Buttons -->
+        <div class="flex items-center gap-2">
+          <button id="btnSaveMeterReading" type="button" class="flex-1 py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-semibold text-sm transition">
+            <span id="btnSaveMeterReadingLabel">Save Reading</span>
+          </button>
+          <button id="btnClearMeterForm" type="button" class="py-2.5 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-200 transition">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Card (Daily | Weekly | Monthly) -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg flex-1">
+            <button id="meterSummaryTabDaily" type="button" class="py-1.5 px-2 rounded-md text-xs font-bold transition bg-white text-slate-900 shadow-sm">
+              Daily
+            </button>
+            <button id="meterSummaryTabWeekly" type="button" class="py-1.5 px-2 rounded-md text-xs font-bold transition text-slate-600 hover:text-slate-900">
+              Weekly
+            </button>
+            <button id="meterSummaryTabMonthly" type="button" class="py-1.5 px-2 rounded-md text-xs font-bold transition text-slate-600 hover:text-slate-900">
+              Monthly
+            </button>
+          </div>
+          <select id="selectMeterSummaryPeriod" aria-label="Select Summary Period" class="text-xs font-semibold bg-slate-50 text-slate-800 border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none shrink-0">
+          </select>
+        </div>
+
+        <!-- Clean Summary Table (Start, End, Cut Time, Run Time) -->
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                <th class="py-2 px-2">Start</th>
+                <th class="py-2 px-2">End</th>
+                <th class="py-2 px-2">Cut Time</th>
+                <th class="py-2 px-2 text-right">Run Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="bg-slate-50 text-xs font-bold text-slate-900">
+                <td id="meterSummaryStartReading" class="py-2.5 px-2 text-slate-700 whitespace-nowrap">--</td>
+                <td id="meterSummaryEndReading" class="py-2.5 px-2 text-slate-700 whitespace-nowrap">--</td>
+                <td id="meterSummaryCutTimeValue" class="py-2.5 px-2 text-blue-700 font-extrabold whitespace-nowrap">0h 0m</td>
+                <td id="meterSummaryRunTimeValue" class="py-2.5 px-2 text-right text-emerald-700 font-extrabold whitespace-nowrap">0h 0m 0s</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Saved Meter Logs in a Clean Table -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
+        <div id="meterToolbarRow" class="hidden flex items-center justify-between gap-2 flex-wrap">
+          <button id="btnOpenMeterPdfView" type="button" title="Open Full View & Download Merged PDF" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Full View / PDF</span>
+          </button>
+          <button id="btnDeleteAllMeterRecords" type="button" title="Delete All Meter Readings" aria-label="Delete All" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="meterRecordsListContainer" class="overflow-x-auto rounded-lg border border-slate-200">
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB 3: TIME ADDITION CALCULATOR ==================== -->
+    <section id="panelTimeCalc" role="tabpanel" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="grid grid-cols-12 gap-1.5 flex-1 text-xs font-semibold text-slate-500 px-1">
+            <div class="col-span-1">#</div>
+            <div class="col-span-5">Hours</div>
+            <div class="col-span-5">Minutes</div>
+            <div class="col-span-1"></div>
+          </div>
+          <button id="btnClearAllCalc" type="button" class="text-xs font-semibold text-rose-600 hover:underline ml-2 shrink-0">
+            Clear All
+          </button>
+        </div>
+
+        <!-- Duration Rows -->
+        <div id="calcRowsContainer" class="space-y-2">
+        </div>
+
+        <!-- Add Another Duration -->
+        <button id="btnAddDurationRow" type="button" class="w-full py-2.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm border border-slate-200 transition">
+          Add Another Duration
+        </button>
+
+        <!-- Total Result -->
+        <div class="px-3 py-2.5 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+          <span id="calcTotalDisplay" class="text-sm font-bold">Total: 0 Hours 0 Minutes</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FULLSCREEN LARGE SAVED RECORDS VIEW (2-FINGER TOUCH OR BUTTON) ==================== -->
+  <div id="largeRecordsOverlay" class="fixed inset-0 z-50 hidden bg-white flex flex-col">
+    <div class="sticky top-0 bg-white border-b border-slate-300 px-3 py-2.5 shadow-sm">
+      <div class="flex items-center justify-between gap-2 max-w-2xl mx-auto w-full">
+        <div id="largeMeterHeaderTitle" class="text-base font-extrabold text-blue-700">
+          500 kVA
+        </div>
+
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btnDownloadPdf" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition">
+            PDF
+          </button>
+          <button id="btnCloseLargeRecords" type="button" aria-label="Close" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="largeRecordsContent" class="flex-1 overflow-y-auto p-3 max-w-2xl w-full mx-auto space-y-3">
+    </div>
+  </div>
+
+  <!-- ==================== DATE PICKER MODAL ==================== -->
+  <div id="datePickerModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="dateModalTitle">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-xs w-full p-3.5 shadow-xl space-y-2.5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="dateModalTitle" class="text-sm font-bold text-slate-900">Select Date</h3>
+        <button id="btnCloseDateModal" type="button" class="p-1 rounded text-slate-400 hover:text-slate-700" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Day Stepper -->
+      <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+        <button id="btnPrevDay" type="button" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-semibold text-slate-700">-1 Day</button>
+        <div id="dateModalPreview" class="text-sm font-bold text-slate-900">25 Oct 2026</div>
+        <button id="btnNextDay" type="button" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-semibold text-slate-700">+1 Day</button>
+      </div>
+
+      <!-- Month & Year Navigation -->
+      <div class="flex items-center justify-between gap-1">
+        <button id="btnPrevMonth" type="button" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" aria-label="Previous Month">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div class="flex items-center gap-1.5 flex-1 justify-center">
+          <select id="dateModalMonthSelect" aria-label="Month" class="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none">
+          </select>
+          <select id="dateModalYearSelect" aria-label="Year" class="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none">
+          </select>
+        </div>
+        <button id="btnNextMonth" type="button" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" aria-label="Next Month">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Weekday Headers -->
+      <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold uppercase text-slate-400">
+        <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+      </div>
+
+      <!-- Calendar Days Grid -->
+      <div id="dateModalCalendarGrid" class="grid grid-cols-7 gap-1 text-center">
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button id="btnDateModalToday" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+          Today
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelDateModal" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+            Cancel
+          </button>
+          <button id="btnConfirmDateModal" type="button" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ANDROID-STYLE ANALOG CLOCK TIME PICKER MODAL ==================== -->
+  <div id="timePickerModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="timeModalTitle">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-xs w-full overflow-hidden shadow-2xl">
+      <!-- Top Title & Close -->
+      <div class="flex items-center justify-between px-4 pt-3 pb-1">
+        <h3 id="timeModalTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500">Select Time</h3>
+        <button id="btnCloseTimeModal" type="button" class="p-1 rounded text-slate-400 hover:text-slate-700" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Digital Readout + AM/PM Selector (Android Material Style) -->
+      <div class="px-4 py-2 flex items-center justify-center gap-2">
+        <div class="flex items-center gap-1">
+          <button id="btnClockModeHour" type="button" class="px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-blue-100 text-blue-700">
+            12
+          </button>
+          <span class="text-3xl font-extrabold text-slate-400 leading-none pb-1">:</span>
+          <button id="btnClockModeMinute" type="button" class="px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+            00
+          </button>
+        </div>
+        <div class="flex flex-col rounded-xl border border-slate-300 overflow-hidden ml-1.5">
+          <button id="btnPeriodAM" type="button" class="px-2.5 py-1.5 text-xs font-extrabold transition bg-blue-600 text-white">
+            AM
+          </button>
+          <button id="btnPeriodPM" type="button" class="px-2.5 py-1.5 text-xs font-extrabold transition bg-white text-slate-600 border-t border-slate-300">
+            PM
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Radial Clock Dial -->
+      <div class="px-4 py-3 flex justify-center">
+        <div id="clockDial" class="relative w-60 h-60 rounded-full bg-slate-100 border border-slate-200 select-none touch-none cursor-pointer">
+          <!-- Center Pivot Dot -->
+          <div class="absolute left-1/2 top-1/2 w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600 z-20 pointer-events-none"></div>
+          <!-- Clock Hand (rotates smoothly from center) -->
+          <div id="clockHand" class="absolute left-1/2 top-1/2 w-0.5 bg-blue-600 origin-bottom z-10 pointer-events-none" style="height: 88px; transform: translate(-50%, -100%) rotate(0deg);">
+            <div id="clockHandTip" class="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center shadow-sm">
+              <span id="clockHandInnerDot" class="hidden w-1.5 h-1.5 rounded-full bg-white"></span>
+            </div>
+          </div>
+          <!-- Clock Numbers Container -->
+          <div id="clockNumbersLayer" class="absolute inset-0 pointer-events-none z-20"></div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border-t border-slate-200">
+        <button id="btnTimeNow" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">
+          Now
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelTimeModal" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">
+            Cancel
+          </button>
+          <button id="btnConfirmTimeModal" type="button" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LONG-PRESS ROW ACTION MODAL (EDIT / DELETE) ==================== -->
+  <div id="rowActionModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="rowActionTitle">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-xs w-full p-4 shadow-xl space-y-3">
+      <div class="border-b border-slate-100 pb-2">
+        <h3 id="rowActionTitle" class="text-sm font-bold text-slate-900">Entry Options</h3>
+        <p id="rowActionSubtitle" class="text-xs text-slate-500 mt-0.5">--</p>
+      </div>
+      <div class="space-y-2">
+        <button id="btnRowActionEdit" type="button" class="w-full py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+          <span>Edit</span>
+        </button>
+        <button id="btnRowActionDelete" type="button" class="w-full py-2.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Delete</span>
+        </button>
+        <button id="btnRowActionCancel" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM DELETE MODAL ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-xs w-full p-4 shadow-xl space-y-3">
+      <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">Delete Reading?</h3>
+      <p id="confirmModalMessage" class="text-xs text-slate-600">Are you sure?</p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnConfirmCancel" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+          Cancel
+        </button>
+        <button id="btnConfirmAccept" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-3.5 py-2 rounded-lg bg-slate-900 text-white font-semibold text-xs shadow-lg">
+    <span id="toastText">Saved</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Legacy key read only once for automatic migration of old browser data
+      const LEGACY_STORAGE_KEY_RECORDS = 'power_cut_tracker_records_v1';
+      const STORAGE_KEY_CALC_ROWS = 'power_cut_tracker_calc_rows_v2';
+      // 500 kVA Meter Logs (1 hour divided into 100 parts, e.g. 737.46)
+      const STORAGE_KEY_METER_LOGS_500 = 'genset_meter_tracker_logs_v1';
+      // 1000 kVA Meter Logs (1 hour divided into 10 parts, e.g. 737.4)
+      const STORAGE_KEY_METER_LOGS_1000 = 'genset_meter_tracker_logs_1000_v1';
+
+      const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+      const GEN_500 = '500 kVA';
+      const GEN_1000 = '1000 kVA';
+
+      const ICON_EDIT = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>';
+      const ICON_TRASH = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>';
+
+      let state = {
+        activeTab: 'genset-500', // 'genset-500' | 'genset-1000' | 'time-calc'
+        activeMeterGen: GEN_500, // GEN_500 (100 parts/hr) | GEN_1000 (10 parts/hr)
+        calcRows: [],
+        // Generator Run Time + Merged Power Cut state (completely separate for 500 kVA and 1000 kVA)
+        meterDate: null,
+        meterTime: null,
+        meterCutDate: null,
+        meterCutTime: null,
+        meterRestoredDate: null,
+        meterRestoredTime: null,
+        editingMeterId: null,
+        meterLogs500: [],
+        meterLogs1000: [],
+        meterSummaryMode: 'DAILY',
+        // Modals
+        activeDateTarget: null,
+        tempDate: { year: 2026, month: 10, day: 29 },
+        calendarView: { year: 2026, month: 10 },
+        activeTimeTarget: null,
+        clockMode: 'hour',
+        tempTime: { hour12: 12, minute: 0, period: 'AM' },
+        activeActionLogId: null,
+        confirmCallback: null
+      };
+
+      function getActiveMeterLogs() {
+        return state.activeMeterGen === GEN_1000 ? state.meterLogs1000 : state.meterLogs500;
+      }
+
+      function setActiveMeterLogs(arr) {
+        if (state.activeMeterGen === GEN_1000) {
+          state.meterLogs1000 = arr;
+        } else {
+          state.meterLogs500 = arr;
+        }
+      }
+
+      function formatMeterReadingNumber(val, genType) {
+        const g = genType || state.activeMeterGen;
+        const num = Number(val) || 0;
+        return g === GEN_1000 ? num.toFixed(1) : num.toFixed(2);
+      }
+
+      function loadFromStorage(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          if (!raw) return fallback;
+          return JSON.parse(raw);
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function saveToStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {}
+      }
+
+      function normalizeGeneratorLabel(g) {
+        if (!g) return GEN_500;
+        const s = String(g).toLowerCase();
+        if (s.indexOf('1000') !== -1) return GEN_1000;
+        return GEN_500;
+      }
+
+      function getTodayDateObj() {
+        const now = new Date();
+        return {
+          year: now.getFullYear(),
+          month: now.getMonth() + 1,
+          day: now.getDate()
+        };
+      }
+
+      function getCurrentTimeObj() {
+        const now = new Date();
+        let h24 = now.getHours();
+        const m = now.getMinutes();
+        const period = h24 >= 12 ? 'PM' : 'AM';
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        return {
+          hour12: h12,
+          minute: m,
+          period: period
+        };
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatDateDisplay(d) {
+        if (!d) return 'Select Date';
+        return pad2(d.day) + ' ' + MONTHS_SHORT[d.month - 1] + ' ' + d.year;
+      }
+
+      function formatDateShort(d) {
+        if (!d) return '--';
+        return pad2(d.day) + ' ' + MONTHS_SHORT[d.month - 1];
+      }
+
+      function toDateKey(d) {
+        return d.year + '-' + pad2(d.month) + '-' + pad2(d.day);
+      }
+
+      function toMonthKey(d) {
+        return d.year + '-' + pad2(d.month);
+      }
+
+      function formatMonthKeyDisplay(monthKey) {
+        const parts = monthKey.split('-');
+        const y = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        return MONTHS_SHORT[m - 1] + ' ' + y;
+      }
+
+      function formatDateKeyDisplay(dateKey) {
+        const parts = dateKey.split('-');
+        return pad2(parseInt(parts[2], 10)) + ' ' + MONTHS_SHORT[parseInt(parts[1], 10) - 1] + ' ' + parts[0];
+      }
+
+      function formatTimeDisplay(t) {
+        if (!t) return 'Select Time';
+        return pad2(t.hour12) + ':' + pad2(t.minute) + ' ' + t.period;
+      }
+
+      function toTimestampMs(d, t) {
+        if (!d || !t) return null;
+        let h24 = t.hour12 % 12;
+        if (t.period === 'PM') h24 += 12;
+        return new Date(d.year, d.month - 1, d.day, h24, t.minute, 0, 0).getTime();
+      }
+
+      function formatDurationReadable(totalMinutes) {
+        const mins = Math.max(0, Math.round(totalMinutes));
+        const hours = Math.floor(mins / 60);
+        const remMinutes = mins % 60;
+        const hLabel = hours === 1 ? 'hour' : 'hours';
+        const mLabel = remMinutes === 1 ? 'minute' : 'minutes';
+        return hours + ' ' + hLabel + ' ' + remMinutes + ' ' + mLabel;
+      }
+
+      function formatDurationShort(totalMinutes) {
+        const mins = Math.max(0, Math.round(totalMinutes));
+        const hours = Math.floor(mins / 60);
+        const remMinutes = mins % 60;
+        return hours + 'h ' + remMinutes + 'm';
+      }
+
+      function formatCalculatorTotal(totalMinutes) {
+        const mins = Math.max(0, Math.round(totalMinutes));
+        const hours = Math.floor(mins / 60);
+        const remMinutes = mins % 60;
+        const hLabel = hours === 1 ? 'Hour' : 'Hours';
+        const mLabel = remMinutes === 1 ? 'Minute' : 'Minutes';
+        return 'Total: ' + hours + ' ' + hLabel + ' ' + remMinutes + ' ' + mLabel;
+      }
+
+      // ==================== GENSET DECIMAL HOURS CONVERSION LOGIC ====================
+      function convertDecimalHoursToHMS(val) {
+        const num = Number(val);
+        if (isNaN(num) || num < 0) {
+          return { hours: 0, minutes: 0, seconds: 0 };
+        }
+        const wholeHours = Math.floor(num + 1e-9);
+        const decimalPart = Math.max(0, num - wholeHours);
+        const exactMinutes = decimalPart * 60;
+        let minutes = Math.floor(exactMinutes + 1e-9);
+        let seconds = Math.round((exactMinutes - minutes) * 60);
+
+        if (seconds >= 60) {
+          seconds -= 60;
+          minutes += 1;
+        }
+        let finalHours = wholeHours;
+        if (minutes >= 60) {
+          minutes -= 60;
+          finalHours += 1;
+        }
+        return {
+          hours: finalHours,
+          minutes: minutes,
+          seconds: seconds
+        };
+      }
+
+      function formatHMSCompact(val) {
+        const hms = convertDecimalHoursToHMS(val);
+        return hms.hours + 'h ' + hms.minutes + 'm ' + hms.seconds + 's';
+      }
+
+      function getCurrentDateTimeStampForFilename() {
+        const now = new Date();
+        const dd = pad2(now.getDate());
+        const mmm = MONTHS_SHORT[now.getMonth()];
+        const yyyy = now.getFullYear();
+        let h24 = now.getHours();
+        const min = pad2(now.getMinutes());
+        const sec = pad2(now.getSeconds());
+        const period = h24 >= 12 ? 'PM' : 'AM';
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        return dd + '-' + mmm + '-' + yyyy + '_' + pad2(h12) + '-' + min + '-' + sec + '-' + period;
+      }
+
+      function daysInMonth(year, month) {
+        return new Date(year, month, 0).getDate();
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const banner = document.getElementById('toastBanner');
+        const text = document.getElementById('toastText');
+        text.textContent = message;
+        banner.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          banner.classList.add('hidden');
+        }, 2400);
+      }
+
+      function setupProgressiveWebApp() {
+        try {
+          if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+              .then(function (reg) {
+                if (reg && typeof reg.update === 'function') {
+                  reg.update().catch(function () {});
+                }
+              })
+              .catch(function () {});
+          }
+        } catch (e) {}
+      }
+
+      // ==================== 3-TAB NAVIGATION: 500 kVA | 1000 kVA | Time Addition Calculator ====================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+
+        const btnGenset500 = document.getElementById('tabBtnGensetMeter');
+        const btnGenset1000 = document.getElementById('tabBtnGenset1000');
+        const btnTimeCalc = document.getElementById('tabBtnTimeCalc');
+
+        const panelGensetMeter = document.getElementById('panelGensetMeter');
+        const panelTimeCalc = document.getElementById('panelTimeCalc');
+
+        const inactiveClass = 'py-2 px-1 rounded-md text-xs leading-tight font-semibold transition-all text-slate-600 hover:text-slate-900 text-center';
+        const activeStandardClass = 'py-2 px-1 rounded-md text-xs leading-tight font-semibold transition-all bg-white text-slate-900 shadow-sm text-center';
+        const active500Class = 'py-2 px-1 rounded-md text-xs leading-tight font-bold transition-all bg-blue-600 text-white shadow-sm text-center';
+        const active1000Class = 'py-2 px-1 rounded-md text-xs leading-tight font-bold transition-all bg-amber-600 text-white shadow-sm text-center';
+
+        btnGenset500.className = tabName === 'genset-500' ? active500Class : inactiveClass;
+        btnGenset1000.className = tabName === 'genset-1000' ? active1000Class : inactiveClass;
+        btnTimeCalc.className = tabName === 'time-calc' ? activeStandardClass : inactiveClass;
+
+        btnGenset500.setAttribute('aria-selected', tabName === 'genset-500' ? 'true' : 'false');
+        btnGenset1000.setAttribute('aria-selected', tabName === 'genset-1000' ? 'true' : 'false');
+        btnTimeCalc.setAttribute('aria-selected', tabName === 'time-calc' ? 'true' : 'false');
+
+        panelGensetMeter.classList.add('hidden');
+        panelTimeCalc.classList.add('hidden');
+
+        if (tabName === 'time-calc') {
+          panelTimeCalc.classList.remove('hidden');
+        } else {
+          const targetGen = tabName === 'genset-1000' ? GEN_1000 : GEN_500;
+          if (state.activeMeterGen !== targetGen) {
+            state.activeMeterGen = targetGen;
+            state.editingMeterId = null;
+            const inputEl = document.getElementById('inputMeterReading');
+            if (inputEl) inputEl.value = '';
+            const alertEl = document.getElementById('meterValidationAlert');
+            if (alertEl) alertEl.classList.add('hidden');
+          }
+          panelGensetMeter.classList.remove('hidden');
+          renderMeterFormState();
+          renderMeterSummariesAndLogs();
+        }
+      }
+
+      // ==================== UNIFIED WHOLE-APP JSON DOWNLOAD & UPLOAD (WITH LEGACY AUTO-MERGE) ====================
+      function handleDownloadJson() {
+        const exportObj = {
+          app: 'P cut Record',
+          version: 6,
+          exportedAt: new Date().toISOString(),
+          calcRows: state.calcRows,
+          meterLogs: state.meterLogs500,
+          meterLogs500: state.meterLogs500,
+          meterLogs1000: state.meterLogs1000
+        };
+        const jsonStr = JSON.stringify(exportObj, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'P_cut_Record_Backup_' + getCurrentDateTimeStampForFilename() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast('App Backup Downloaded');
+      }
+
+      function isValidRecord(r) {
+        return r &&
+          r.cutDate && typeof r.cutDate.year === 'number' && typeof r.cutDate.month === 'number' && typeof r.cutDate.day === 'number' &&
+          r.cutTime && typeof r.cutTime.hour12 === 'number' && typeof r.cutTime.minute === 'number' && (r.cutTime.period === 'AM' || r.cutTime.period === 'PM') &&
+          r.restoredDate && typeof r.restoredDate.year === 'number' && typeof r.restoredDate.month === 'number' && typeof r.restoredDate.day === 'number' &&
+          r.restoredTime && typeof r.restoredTime.hour12 === 'number' && typeof r.restoredTime.minute === 'number' && (r.restoredTime.period === 'AM' || r.restoredTime.period === 'PM');
+      }
+
+      function isValidMeterLog(m) {
+        return m &&
+          m.date && typeof m.date.year === 'number' && typeof m.date.month === 'number' && typeof m.date.day === 'number' &&
+          m.time && typeof m.time.hour12 === 'number' && typeof m.time.minute === 'number' && (m.time.period === 'AM' || m.time.period === 'PM') &&
+          typeof m.reading === 'number' && !isNaN(m.reading);
+      }
+
+      function sanitizePowerCutObj(pc) {
+        if (!pc || !isValidRecord(pc)) return null;
+        const startMs = toTimestampMs(pc.cutDate, pc.cutTime);
+        const endMs = toTimestampMs(pc.restoredDate, pc.restoredTime);
+        const diffMinutes = Math.max(0, Math.round((endMs - startMs) / 60000));
+        return {
+          cutDate: { year: pc.cutDate.year, month: pc.cutDate.month, day: pc.cutDate.day },
+          cutTime: { hour12: pc.cutTime.hour12, minute: pc.cutTime.minute, period: pc.cutTime.period },
+          restoredDate: { year: pc.restoredDate.year, month: pc.restoredDate.month, day: pc.restoredDate.day },
+          restoredTime: { hour12: pc.restoredTime.hour12, minute: pc.restoredTime.minute, period: pc.restoredTime.period },
+          startMs: startMs,
+          endMs: endMs,
+          durationMinutes: diffMinutes
+        };
+      }
+
+      function dayDiffBetweenDateObjs(d1, d2) {
+        const t1 = Date.UTC(d1.year, d1.month - 1, d1.day);
+        const t2 = Date.UTC(d2.year, d2.month - 1, d2.day);
+        return Math.round((t1 - t2) / 86400000);
+      }
+
+      // Smart Auto-Merge: matches legacy Power Cut Records into 500 kVA / 1000 kVA Run Time logs by Date & Duration
+      function autoMergeLegacyRecordsIntoMeterLogs(legacyRecords, genType) {
+        if (!Array.isArray(legacyRecords) || legacyRecords.length === 0) return { matched: 0 };
+        const sourceLogs = genType === GEN_1000 ? state.meterLogs1000 : state.meterLogs500;
+        if (!sourceLogs || sourceLogs.length === 0) return { matched: 0 };
+
+        const ascLogs = sourceLogs.slice().sort(function (a, b) {
+          if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+          return a.reading - b.reading;
+        });
+
+        const ascCuts = legacyRecords
+          .filter(function (r) { return isValidRecord(r) && normalizeGeneratorLabel(r.generator) === genType; })
+          .map(function (r) {
+            const sMs = toTimestampMs(r.cutDate, r.cutTime);
+            const eMs = toTimestampMs(r.restoredDate, r.restoredTime);
+            return {
+              id: r.id || (sMs + '_' + eMs),
+              cutDate: { year: r.cutDate.year, month: r.cutDate.month, day: r.cutDate.day },
+              cutTime: { hour12: r.cutTime.hour12, minute: r.cutTime.minute, period: r.cutTime.period },
+              restoredDate: { year: r.restoredDate.year, month: r.restoredDate.month, day: r.restoredDate.day },
+              restoredTime: { hour12: r.restoredTime.hour12, minute: r.restoredTime.minute, period: r.restoredTime.period },
+              startMs: sMs,
+              endMs: eMs,
+              durationMinutes: Math.max(0, Math.round((eMs - sMs) / 60000))
+            };
+          })
+          .sort(function (a, b) {
+            if (a.startMs !== b.startMs) return a.startMs - b.startMs;
+            return a.endMs - b.endMs;
+          });
+
+        const usedIds = new Set();
+        ascLogs.forEach(function (log) {
+          if (log.linkedRecordId) usedIds.add(log.linkedRecordId);
+        });
+
+        let newlyMatched = 0;
+        const strictTol = genType === GEN_1000 ? 7 : 3;
+
+        function tryPass(passNum) {
+          ascLogs.forEach(function (log, idx) {
+            if (idx === 0 || log.prevReading === null) return;
+            if (log.powerCut) return;
+
+            const meterMins = (log.diffDecimal || 0) * 60;
+            const logDateKey = toDateKey(log.date);
+            let bestRec = null;
+            let bestDiff = Infinity;
+
+            ascCuts.forEach(function (rec) {
+              if (usedIds.has(rec.id)) return;
+              const sameDay = (logDateKey === toDateKey(rec.cutDate) || logDateKey === toDateKey(rec.restoredDate));
+              const durDiff = Math.abs(meterMins - rec.durationMinutes);
+
+              if (passNum === 1) {
+                if (sameDay && durDiff <= strictTol && durDiff < bestDiff) {
+                  bestDiff = durDiff;
+                  bestRec = rec;
+                }
+              } else if (passNum === 2) {
+                if (sameDay && durDiff <= 12 && durDiff < bestDiff) {
+                  bestDiff = durDiff;
+                  bestRec = rec;
+                }
+              } else if (passNum === 3) {
+                const d1 = Math.abs(dayDiffBetweenDateObjs(log.date, rec.cutDate));
+                const d2 = Math.abs(dayDiffBetweenDateObjs(log.date, rec.restoredDate));
+                if ((d1 <= 1 || d2 <= 1) && durDiff <= (genType === GEN_1000 ? 6 : 2) && durDiff < bestDiff) {
+                  bestDiff = durDiff;
+                  bestRec = rec;
+                }
+              }
+            });
+
+            if (bestRec) {
+              log.linkedRecordId = bestRec.id;
+              log.powerCut = {
+                cutDate: { ...bestRec.cutDate },
+                cutTime: { ...bestRec.cutTime },
+                restoredDate: { ...bestRec.restoredDate },
+                restoredTime: { ...bestRec.restoredTime },
+                startMs: bestRec.startMs,
+                endMs: bestRec.endMs,
+                durationMinutes: bestRec.durationMinutes
+              };
+              usedIds.add(bestRec.id);
+              newlyMatched++;
+            }
+          });
+        }
+
+        tryPass(1);
+        tryPass(2);
+        tryPass(3);
+
+        if (newlyMatched > 0) {
+          if (genType === GEN_1000) {
+            saveToStorage(STORAGE_KEY_METER_LOGS_1000, state.meterLogs1000);
+          } else {
+            saveToStorage(STORAGE_KEY_METER_LOGS_500, state.meterLogs500);
+          }
+        }
+        return { matched: newlyMatched };
+      }
+
+      function mergeIncomingMeterLogsForGen(incomingArr, genType) {
+        const currentLogs = genType === GEN_1000 ? state.meterLogs1000 : state.meterLogs500;
+        const mapByKey = {};
+        currentLogs.forEach(function (m) {
+          const key = m.id || (m.timestampMs + '_' + m.reading);
+          mapByKey[key] = m;
+        });
+        incomingArr.forEach(function (m) {
+          if (isValidMeterLog(m)) {
+            const tsMs = toTimestampMs(m.date, m.time);
+            const roundedReading = genType === GEN_1000
+              ? Math.round(Number(m.reading) * 10) / 10
+              : Math.round(Number(m.reading) * 100) / 100;
+            const item = {
+              id: m.id || ('meter_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)),
+              date: { year: m.date.year, month: m.date.month, day: m.date.day },
+              time: { hour12: m.time.hour12, minute: m.time.minute, period: m.time.period },
+              timestampMs: tsMs,
+              reading: roundedReading,
+              prevReading: null,
+              diffDecimal: 0,
+              linkedRecordId: m.linkedRecordId || null,
+              powerCut: sanitizePowerCutObj(m.powerCut),
+              consumption: (m.consumption !== undefined && m.consumption !== null && String(m.consumption).trim() !== '') ? String(m.consumption).trim() : '',
+              updatedAt: m.updatedAt || Date.now()
+            };
+            const key = item.id || (item.timestampMs + '_' + item.reading);
+            mapByKey[key] = item;
+          }
+        });
+        if (genType === GEN_1000) {
+          state.meterLogs1000 = Object.values(mapByKey);
+          recomputeMeterLogDifferencesForGen(GEN_1000);
+        } else {
+          state.meterLogs500 = Object.values(mapByKey);
+          recomputeMeterLogDifferencesForGen(GEN_500);
+        }
+      }
+
+      function handleUploadJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            let restoredSomething = false;
+
+            const legacyRecords = Array.isArray(parsed)
+              ? parsed.filter(isValidRecord)
+              : (parsed && Array.isArray(parsed.records) ? parsed.records : []);
+
+            const incomingMeters500 = Array.isArray(parsed)
+              ? parsed.filter(isValidMeterLog)
+              : (parsed && Array.isArray(parsed.meterLogs500)
+                  ? parsed.meterLogs500
+                  : (parsed && Array.isArray(parsed.meterLogs) ? parsed.meterLogs : null));
+
+            const incomingMeters1000 = (parsed && Array.isArray(parsed.meterLogs1000)) ? parsed.meterLogs1000 : null;
+
+            if (parsed && Array.isArray(parsed.calcRows) && parsed.calcRows.length > 0) {
+              state.calcRows = parsed.calcRows.map(function (row) {
+                return createCalcRow(row.hours || '', row.minutes || '');
+              });
+              saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+              renderCalculatorRows();
+              restoredSomething = true;
+            }
+
+            if (Array.isArray(incomingMeters500) && incomingMeters500.length > 0) {
+              mergeIncomingMeterLogsForGen(incomingMeters500, GEN_500);
+              restoredSomething = true;
+            }
+
+            if (Array.isArray(incomingMeters1000) && incomingMeters1000.length > 0) {
+              mergeIncomingMeterLogsForGen(incomingMeters1000, GEN_1000);
+              restoredSomething = true;
+            }
+
+            let mergedCount = 0;
+            if (legacyRecords.length > 0) {
+              mergedCount += autoMergeLegacyRecordsIntoMeterLogs(legacyRecords, GEN_500).matched;
+              mergedCount += autoMergeLegacyRecordsIntoMeterLogs(legacyRecords, GEN_1000).matched;
+              restoredSomething = true;
+            }
+
+            if (!restoredSomething && parsed && (Array.isArray(parsed.meterLogs) || Array.isArray(parsed.meterLogs500) || Array.isArray(parsed.meterLogs1000))) {
+              restoredSomething = true;
+            }
+
+            if (!restoredSomething) {
+              showToast('Invalid JSON file');
+              return;
+            }
+
+            renderMeterSummariesAndLogs();
+            renderLargeRecordsView();
+            if (mergedCount > 0) {
+              showToast('Restored & Merged ' + mergedCount + ' Power Cuts');
+            } else {
+              showToast('App Data Restored');
+            }
+          } catch (err) {
+            showToast('Invalid JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ==================== FULLSCREEN LARGE VIEW & SINGLE-COLUMN MERGED PDF ====================
+      function openLargeRecordsView() {
+        renderLargeRecordsView();
+        document.getElementById('largeRecordsOverlay').classList.remove('hidden');
+      }
+
+      function closeLargeRecordsView() {
+        document.getElementById('largeRecordsOverlay').classList.add('hidden');
+      }
+
+      function renderLargeRecordsView() {
+        const container = document.getElementById('largeRecordsContent');
+        const meterHeader = document.getElementById('largeMeterHeaderTitle');
+        container.innerHTML = '';
+
+        const activeGen = state.activeMeterGen;
+        const activeLogs = getActiveMeterLogs();
+        meterHeader.textContent = activeGen + ' Run Time';
+        meterHeader.className = activeGen === GEN_1000
+          ? 'text-base font-extrabold text-amber-700'
+          : 'text-base font-extrabold text-blue-700';
+
+        if (activeLogs.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'py-12 text-center text-lg font-bold text-slate-400';
+          empty.textContent = 'No Readings (' + activeGen + ')';
+          container.appendChild(empty);
+          return;
+        }
+
+        let totalDiffDecimal = 0;
+        let totalCutMinutes = 0;
+        let linkedCutsCount = 0;
+        let totalConsumption = 0;
+        activeLogs.forEach(function (m) {
+          totalDiffDecimal += (m.diffDecimal || 0);
+          if (m.powerCut) {
+            totalCutMinutes += (m.powerCut.durationMinutes || 0);
+            linkedCutsCount++;
+          }
+          const cVal = parseFloat(m.consumption);
+          if (!isNaN(cVal)) totalConsumption += cVal;
+        });
+        totalDiffDecimal = Math.round(totalDiffDecimal * 1000) / 1000;
+        const totalConsumptionStr = formatConsumptionTotal(totalConsumption);
+
+        const asc = activeLogs.slice().reverse();
+        const firstVal = asc[0].prevReading !== null && asc[0].prevReading !== undefined ? asc[0].prevReading : asc[0].reading;
+        const lastVal = asc[asc.length - 1].reading;
+
+        // Big Merged Summary Box
+        const summaryBox = document.createElement('div');
+        summaryBox.className = 'p-4 rounded-xl bg-slate-100 border-2 border-slate-900 space-y-2';
+        summaryBox.innerHTML =
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="text-sm sm:text-base font-bold text-slate-700">' + activeGen + ' Meter Run Time</span>' +
+            '<span class="text-base sm:text-xl font-extrabold text-emerald-700">' + formatHMSCompact(totalDiffDecimal) + '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="text-sm sm:text-base font-bold text-slate-700">Power Cut Total (' + linkedCutsCount + ' linked)</span>' +
+            '<span class="text-base sm:text-lg font-extrabold text-blue-700">' + formatDurationReadable(totalCutMinutes) + '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="text-sm sm:text-base font-bold text-slate-700">Total Consumption</span>' +
+            '<span class="text-base sm:text-lg font-extrabold text-slate-900">' + totalConsumptionStr + '</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-300 text-xs sm:text-sm font-bold text-slate-800">' +
+            '<div>Start: ' + formatMeterReadingNumber(firstVal, activeGen) + '</div>' +
+            '<div class="text-center">Readings: ' + activeLogs.length + '</div>' +
+            '<div class="text-right">End: ' + formatMeterReadingNumber(lastVal, activeGen) + '</div>' +
+          '</div>';
+        container.appendChild(summaryBox);
+
+        // Big Merged Single-Column Table
+        const tableWrap = document.createElement('div');
+        tableWrap.className = 'overflow-x-auto rounded-xl border-2 border-slate-300 bg-white shadow-sm';
+
+        let rowsHtml = '';
+        asc.forEach(function (log, idx) {
+          const serialNum = idx + 1;
+          const runCell = log.prevReading === null
+            ? '<span class="text-slate-400 font-bold">Start</span>'
+            : '<span class="text-emerald-700 font-extrabold">+' + formatHMSCompact(log.diffDecimal) + '</span>';
+
+          const subColor = activeGen === GEN_1000 ? 'text-amber-700' : 'text-blue-600';
+
+          let offOnCell = '';
+          let cutDurCell = '<span class="text-slate-400 font-semibold">—</span>';
+          if (log.powerCut) {
+            offOnCell =
+              '<div class="text-xs sm:text-sm font-bold text-red-600">Off: ' + formatDateDisplay(log.powerCut.cutDate) + ' ' + formatTimeDisplay(log.powerCut.cutTime) + '</div>' +
+              '<div class="text-xs sm:text-sm font-bold text-emerald-700">On: ' + formatDateDisplay(log.powerCut.restoredDate) + ' ' + formatTimeDisplay(log.powerCut.restoredTime) + '</div>';
+            cutDurCell = '<span class="font-extrabold text-slate-900">' + formatDurationShort(log.powerCut.durationMinutes) + '</span>';
+          } else {
+            offOnCell =
+              '<div class="text-xs sm:text-sm font-bold text-slate-800">' + formatDateDisplay(log.date) + '</div>' +
+              '<div class="text-xs font-semibold text-slate-500">' + formatTimeDisplay(log.time) + ' (Meter only)</div>';
+          }
+
+          const consText = (log.consumption !== undefined && log.consumption !== null && String(log.consumption).trim() !== '')
+            ? String(log.consumption).trim()
+            : '—';
+
+          rowsHtml +=
+            '<tr class="border-b border-slate-200 last:border-b-0">' +
+              '<td class="py-2.5 px-2 font-bold text-slate-500 text-xs sm:text-sm">' + serialNum + '</td>' +
+              '<td class="py-2.5 px-2 whitespace-nowrap">' + offOnCell + '</td>' +
+              '<td class="py-2.5 px-2 whitespace-nowrap text-xs sm:text-sm">' + cutDurCell + '</td>' +
+              '<td class="py-2.5 px-2 whitespace-nowrap">' +
+                '<div class="text-sm sm:text-base font-extrabold text-slate-900">' + formatMeterReadingNumber(log.reading, activeGen) + '</div>' +
+                '<div class="text-xs font-bold ' + subColor + '">' + formatHMSCompact(log.reading) + '</div>' +
+              '</td>' +
+              '<td class="py-2.5 px-2 whitespace-nowrap text-sm sm:text-base">' + runCell + '</td>' +
+              '<td class="py-2.5 px-2 whitespace-nowrap text-right text-sm sm:text-base font-extrabold text-slate-900">' + consText + '</td>' +
+            '</tr>';
+        });
+
+        tableWrap.innerHTML =
+          '<table class="w-full text-left border-collapse">' +
+            '<thead>' +
+              '<tr class="bg-slate-100 text-xs font-extrabold uppercase text-slate-600 border-b-2 border-slate-300">' +
+                '<th class="py-2.5 px-2">#</th>' +
+                '<th class="py-2.5 px-2">Off / On (Power Cut)</th>' +
+                '<th class="py-2.5 px-2">Cut Dur.</th>' +
+                '<th class="py-2.5 px-2">Meter</th>' +
+                '<th class="py-2.5 px-2">Run Time</th>' +
+                '<th class="py-2.5 px-2 text-right">Consumption</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+            '<tfoot>' +
+              '<tr class="bg-slate-100 border-t-2 border-slate-300 text-xs sm:text-sm font-extrabold text-slate-900">' +
+                '<td colspan="5" class="py-2.5 px-2 text-right uppercase">Total Consumption:</td>' +
+                '<td class="py-2.5 px-2 text-right text-blue-700">' + totalConsumptionStr + '</td>' +
+              '</tr>' +
+            '</tfoot>' +
+          '</table>';
+
+        container.appendChild(tableWrap);
+      }
+
+      function handleDownloadPdf() {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('PDF library loading, please try again');
+          return;
+        }
+        const jsPDF = window.jspdf.jsPDF;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();   // 595.28 pt
+        const pageHeight = doc.internal.pageSize.getHeight(); // 841.89 pt
+        const margin = 20;
+        const fullWidth = pageWidth - margin * 2; // 555.28 pt
+        const pdfBottomLimit = pageHeight - 28;
+
+        const genDate = formatDateDisplay(getTodayDateObj()) + ' ' + formatTimeDisplay(getCurrentTimeObj());
+        const activeGen = state.activeMeterGen;
+        const activeLogs = getActiveMeterLogs();
+        // Chronological order: Start (#1) to latest (#N)
+        const ascLogs = activeLogs.slice().reverse();
+
+        let y = 26;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(15, 23, 42);
+        doc.text('P cut Record - ' + activeGen + ' Run Time', margin, y);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Generated: ' + genDate, pageWidth - margin, y, { align: 'right' });
+        y += 10;
+
+        if (ascLogs.length === 0) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(12);
+          doc.setTextColor(100, 116, 139);
+          doc.text('No generator readings saved for ' + activeGen + '.', margin, y + 16);
+        } else {
+          let totalDiff = 0;
+          let totalCutMins = 0;
+          let linkedCount = 0;
+          let totalConsumption = 0;
+          ascLogs.forEach(function (m) {
+            totalDiff += (m.diffDecimal || 0);
+            if (m.powerCut) {
+              totalCutMins += (m.powerCut.durationMinutes || 0);
+              linkedCount++;
+            }
+            const cVal = parseFloat(m.consumption);
+            if (!isNaN(cVal)) totalConsumption += cVal;
+          });
+          totalDiff = Math.round(totalDiff * 1000) / 1000;
+          const totalConsumptionStr = formatConsumptionTotal(totalConsumption);
+
+          const firstVal = ascLogs[0].prevReading !== null && ascLogs[0].prevReading !== undefined ? ascLogs[0].prevReading : ascLogs[0].reading;
+          const lastVal = ascLogs[ascLogs.length - 1].reading;
+
+          // Full-Width Summary Banner
+          doc.setFillColor(241, 245, 249);
+          doc.setDrawColor(15, 23, 42);
+          doc.roundedRect(margin, y, fullWidth, 38, 4, 4, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(5, 150, 105);
+          doc.text(activeGen + ' Meter Run Time: ' + formatHMSCompact(totalDiff), margin + 10, y + 15);
+
+          doc.setTextColor(29, 78, 216);
+          doc.text(
+            'Power Cut Total: ' + formatDurationReadable(totalCutMins),
+            pageWidth - margin - 10,
+            y + 15,
+            { align: 'right' }
+          );
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text(
+            'Start (#1): ' + formatMeterReadingNumber(firstVal, activeGen) +
+            '   |   End (#' + ascLogs.length + '): ' + formatMeterReadingNumber(lastVal, activeGen) +
+            '   |   Readings: ' + ascLogs.length +
+            '   |   Consumption Total: ' + totalConsumptionStr,
+            margin + 10,
+            y + 30
+          );
+          y += 46;
+
+          const xSerial = margin;          // width 26
+          const xOffOn = margin + 26;      // width 186
+          const xCutDur = margin + 212;    // width 52
+          const xMeter = margin + 264;     // width 140
+          const xRun = margin + 404;       // width 76
+          const xCons = margin + 480;      // width 75.28
+          const xConsRight = margin + fullWidth - 6;
+
+          const headerH = 20;
+          const rowH = 26;
+
+          function drawFullWidthHeader(topY) {
+            doc.setFillColor(226, 232, 240);
+            doc.setDrawColor(148, 163, 184);
+            doc.rect(margin, topY, fullWidth, headerH, 'FD');
+
+            doc.setDrawColor(203, 213, 225);
+            doc.line(xOffOn, topY, xOffOn, topY + headerH);
+            doc.line(xCutDur, topY, xCutDur, topY + headerH);
+            doc.line(xMeter, topY, xMeter, topY + headerH);
+            doc.line(xRun, topY, xRun, topY + headerH);
+            doc.line(xCons, topY, xCons, topY + headerH);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text('#', xSerial + 5, topY + 13);
+            doc.text('Power Cut (Off / On Date & Time)', xOffOn + 5, topY + 13);
+            doc.text('Cut Dur.', xCutDur + 5, topY + 13);
+            doc.text('Meter Reading (Time)', xMeter + 5, topY + 13);
+            doc.text('Run Time', xRun + 5, topY + 13);
+            doc.text('Consumption', xConsRight, topY + 13, { align: 'right' });
+          }
+
+          let curY = y;
+          drawFullWidthHeader(curY);
+          curY += headerH;
+
+          ascLogs.forEach(function (log, idx) {
+            if (curY + rowH > pdfBottomLimit) {
+              doc.addPage();
+              curY = 26;
+              drawFullWidthHeader(curY);
+              curY += headerH;
+            }
+
+            const serial = idx + 1;
+            if (idx % 2 === 1) {
+              doc.setFillColor(248, 250, 252);
+              doc.rect(margin, curY, fullWidth, rowH, 'F');
+            }
+            doc.setDrawColor(226, 232, 240);
+            doc.rect(margin, curY, fullWidth, rowH, 'S');
+            doc.line(xOffOn, curY, xOffOn, curY + rowH);
+            doc.line(xCutDur, curY, xCutDur, curY + rowH);
+            doc.line(xMeter, curY, xMeter, curY + rowH);
+            doc.line(xRun, curY, xRun, curY + rowH);
+            doc.line(xCons, curY, xCons, curY + rowH);
+
+            const midY = curY + 15.5;
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(71, 85, 105);
+            doc.text(String(serial), xSerial + 5, midY);
+
+            if (log.powerCut) {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(7.8);
+              doc.setTextColor(220, 38, 38);
+              doc.text(
+                'Off: ' + formatDateDisplay(log.powerCut.cutDate) + ' ' + formatTimeDisplay(log.powerCut.cutTime),
+                xOffOn + 5,
+                curY + 10.5
+              );
+              doc.setTextColor(5, 150, 105);
+              doc.text(
+                'On:  ' + formatDateDisplay(log.powerCut.restoredDate) + ' ' + formatTimeDisplay(log.powerCut.restoredTime),
+                xOffOn + 5,
+                curY + 21
+              );
+
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(8);
+              doc.setTextColor(15, 23, 42);
+              doc.text(formatDurationShort(log.powerCut.durationMinutes), xCutDur + 5, midY);
+            } else {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(7.8);
+              doc.setTextColor(51, 65, 85);
+              doc.text(
+                'Log: ' + formatDateDisplay(log.date) + ' ' + formatTimeDisplay(log.time),
+                xOffOn + 5,
+                midY
+              );
+
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(8);
+              doc.setTextColor(148, 163, 184);
+              doc.text('—', xCutDur + 14, midY);
+            }
+
+            const readingStr = formatMeterReadingNumber(log.reading, activeGen);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.2);
+            doc.setTextColor(15, 23, 42);
+            doc.text(readingStr, xMeter + 5, midY);
+
+            const readingW = doc.getTextWidth(readingStr);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.4);
+            if (activeGen === GEN_1000) {
+              doc.setTextColor(180, 83, 9);
+            } else {
+              doc.setTextColor(37, 99, 235);
+            }
+            doc.text('(' + formatHMSCompact(log.reading) + ')', xMeter + 5 + readingW + 3, midY);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            if (log.prevReading === null) {
+              doc.setTextColor(100, 116, 139);
+              doc.text('Start', xRun + 5, midY);
+            } else {
+              doc.setTextColor(5, 150, 105);
+              doc.text('+' + formatHMSCompact(log.diffDecimal), xRun + 5, midY);
+            }
+
+            // Consumption column
+            const consStr = (log.consumption !== undefined && log.consumption !== null && String(log.consumption).trim() !== '')
+              ? String(log.consumption).trim()
+              : '';
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(15, 23, 42);
+            if (consStr !== '') {
+              doc.text(consStr, xConsRight, midY, { align: 'right' });
+            }
+
+            curY += rowH;
+          });
+
+          // Total Consumption Footer Row in PDF
+          const footerH = 22;
+          if (curY + footerH > pdfBottomLimit) {
+            doc.addPage();
+            curY = 26;
+          }
+          doc.setFillColor(241, 245, 249);
+          doc.setDrawColor(148, 163, 184);
+          doc.rect(margin, curY, fullWidth, footerH, 'FD');
+          doc.line(xCons, curY, xCons, curY + footerH);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.8);
+          doc.setTextColor(15, 23, 42);
+          doc.text('TOTAL CONSUMPTION', xCons - 8, curY + 14.5, { align: 'right' });
+          doc.setTextColor(29, 78, 216);
+          doc.text(totalConsumptionStr, xConsRight, curY + 14.5, { align: 'right' });
+
+          const totalPages = doc.internal.getNumberOfPages();
+          for (let p = 1; p <= totalPages; p++) {
+            doc.setPage(p);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.5);
+            doc.setTextColor(148, 163, 184);
+            doc.text('Page ' + p + ' of ' + totalPages, pageWidth - margin, pageHeight - 12, { align: 'right' });
+          }
+        }
+
+        const safeGenName = activeGen.replace(/\s+/g, '_');
+        doc.save(safeGenName + '_Run_Time_' + getCurrentDateTimeStampForFilename() + '.pdf');
+        showToast('PDF Downloaded');
+      }
+
+      // ==================== DATE PICKER ====================
+      function populateYearAndMonthSelects() {
+        const monthSelect = document.getElementById('dateModalMonthSelect');
+        const yearSelect = document.getElementById('dateModalYearSelect');
+        monthSelect.innerHTML = '';
+        MONTHS_FULL.forEach(function (mName, idx) {
+          const opt = document.createElement('option');
+          opt.value = String(idx + 1);
+          opt.textContent = mName;
+          monthSelect.appendChild(opt);
+        });
+
+        yearSelect.innerHTML = '';
+        for (let y = 2000; y <= 2050; y++) {
+          const opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = String(y);
+          yearSelect.appendChild(opt);
+        }
+      }
+
+      function openDatePicker(targetField) {
+        state.activeDateTarget = targetField;
+        const titles = {
+          meterDate: 'Reading Date',
+          meterCutDate: 'Power Cut Date (Off)',
+          meterRestoredDate: 'Power Restored Date (On)'
+        };
+        document.getElementById('dateModalTitle').textContent = titles[targetField] || 'Select Date';
+
+        const existingDate = state[targetField];
+        const baseDate = existingDate ? { ...existingDate } : getTodayDateObj();
+
+        state.tempDate = { ...baseDate };
+        state.calendarView = { year: baseDate.year, month: baseDate.month };
+
+        renderDatePickerModal();
+        document.getElementById('datePickerModal').classList.remove('hidden');
+      }
+
+      function closeDatePicker() {
+        document.getElementById('datePickerModal').classList.add('hidden');
+        state.activeDateTarget = null;
+      }
+
+      function shiftTempDateByDays(deltaDays) {
+        const jsDate = new Date(state.tempDate.year, state.tempDate.month - 1, state.tempDate.day);
+        jsDate.setDate(jsDate.getDate() + deltaDays);
+        state.tempDate = {
+          year: jsDate.getFullYear(),
+          month: jsDate.getMonth() + 1,
+          day: jsDate.getDate()
+        };
+        state.calendarView = {
+          year: state.tempDate.year,
+          month: state.tempDate.month
+        };
+        renderDatePickerModal();
+      }
+
+      function renderDatePickerModal() {
+        document.getElementById('dateModalPreview').textContent = formatDateDisplay(state.tempDate);
+        const monthSelect = document.getElementById('dateModalMonthSelect');
+        const yearSelect = document.getElementById('dateModalYearSelect');
+
+        if (!yearSelect.querySelector('option[value="' + state.calendarView.year + '"]')) {
+          const opt = document.createElement('option');
+          opt.value = String(state.calendarView.year);
+          opt.textContent = String(state.calendarView.year);
+          yearSelect.appendChild(opt);
+        }
+
+        monthSelect.value = String(state.calendarView.month);
+        yearSelect.value = String(state.calendarView.year);
+
+        const grid = document.getElementById('dateModalCalendarGrid');
+        grid.innerHTML = '';
+
+        const firstDayWeekday = new Date(state.calendarView.year, state.calendarView.month - 1, 1).getDay();
+        const totalDays = daysInMonth(state.calendarView.year, state.calendarView.month);
+        const today = getTodayDateObj();
+
+        for (let i = 0; i < firstDayWeekday; i++) {
+          const blank = document.createElement('div');
+          blank.className = 'h-8';
+          grid.appendChild(blank);
+        }
+
+        for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(dayNum);
+
+          const isSelected =
+            state.tempDate.year === state.calendarView.year &&
+            state.tempDate.month === state.calendarView.month &&
+            state.tempDate.day === dayNum;
+
+          const isToday =
+            today.year === state.calendarView.year &&
+            today.month === state.calendarView.month &&
+            today.day === dayNum;
+
+          if (isSelected) {
+            btn.className = 'h-8 w-full rounded-lg bg-slate-900 text-white font-bold text-xs transition';
+          } else if (isToday) {
+            btn.className = 'h-8 w-full rounded-lg bg-slate-100 text-slate-900 border border-slate-400 font-bold text-xs hover:bg-slate-200 transition';
+          } else {
+            btn.className = 'h-8 w-full rounded-lg text-slate-700 hover:bg-slate-100 font-medium text-xs transition';
+          }
+
+          btn.addEventListener('click', function () {
+            state.tempDate = {
+              year: state.calendarView.year,
+              month: state.calendarView.month,
+              day: dayNum
+            };
+            renderDatePickerModal();
+          });
+
+          grid.appendChild(btn);
+        }
+      }
+
+      function confirmDateSelection() {
+        if (!state.activeDateTarget) return;
+        const target = state.activeDateTarget;
+        state[target] = { ...state.tempDate };
+        if (target === 'meterRestoredDate') {
+          state.meterDate = { ...state.meterRestoredDate };
+        }
+        closeDatePicker();
+        renderMeterFormState();
+      }
+
+      // ==================== ANDROID-STYLE RADIAL CLOCK TIME PICKER ====================
+      function openTimePicker(targetField) {
+        state.activeTimeTarget = targetField;
+        state.clockMode = 'hour';
+        const titles = {
+          meterTime: 'Reading Time',
+          meterCutTime: 'Power Cut Time (Off)',
+          meterRestoredTime: 'Power Restored Time (On)'
+        };
+        document.getElementById('timeModalTitle').textContent = titles[targetField] || 'Select Time';
+
+        const existingTime = state[targetField];
+        const baseTime = existingTime ? { ...existingTime } : getCurrentTimeObj();
+        state.tempTime = { ...baseTime };
+
+        renderTimePickerModal();
+        document.getElementById('timePickerModal').classList.remove('hidden');
+      }
+
+      function closeTimePicker() {
+        document.getElementById('timePickerModal').classList.add('hidden');
+        state.activeTimeTarget = null;
+      }
+
+      function renderTimePickerModal() {
+        const btnHour = document.getElementById('btnClockModeHour');
+        const btnMinute = document.getElementById('btnClockModeMinute');
+        btnHour.textContent = pad2(state.tempTime.hour12);
+        btnMinute.textContent = pad2(state.tempTime.minute);
+
+        if (state.clockMode === 'hour') {
+          btnHour.className = 'px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-blue-100 text-blue-700';
+          btnMinute.className = 'px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+        } else {
+          btnMinute.className = 'px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-blue-100 text-blue-700';
+          btnHour.className = 'px-3 py-1.5 rounded-xl text-3xl font-extrabold leading-none transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+        }
+
+        const btnAM = document.getElementById('btnPeriodAM');
+        const btnPM = document.getElementById('btnPeriodPM');
+        if (state.tempTime.period === 'AM') {
+          btnAM.className = 'px-2.5 py-1.5 text-xs font-extrabold transition bg-blue-600 text-white';
+          btnPM.className = 'px-2.5 py-1.5 text-xs font-extrabold transition bg-white text-slate-600 border-t border-slate-300';
+        } else {
+          btnPM.className = 'px-2.5 py-1.5 text-xs font-extrabold transition bg-blue-600 text-white';
+          btnAM.className = 'px-2.5 py-1.5 text-xs font-extrabold transition bg-white text-slate-600';
+        }
+
+        // Rotate hand and render dial numbers
+        const hand = document.getElementById('clockHand');
+        const innerDot = document.getElementById('clockHandInnerDot');
+        const layer = document.getElementById('clockNumbersLayer');
+        layer.innerHTML = '';
+
+        const radius = 94; // distance from 120px center of 240px dial
+        const center = 120;
+
+        if (state.clockMode === 'hour') {
+          const angleDeg = (state.tempTime.hour12 % 12) * 30;
+          hand.style.transform = 'translate(-50%, -100%) rotate(' + angleDeg + 'deg)';
+          innerDot.classList.add('hidden');
+
+          for (let h = 1; h <= 12; h++) {
+            const rad = ((h % 12) * 30 - 90) * (Math.PI / 180);
+            const x = center + radius * Math.cos(rad);
+            const y = center + radius * Math.sin(rad);
+            const isSelected = (state.tempTime.hour12 === h);
+            const lbl = document.createElement('div');
+            lbl.style.left = x + 'px';
+            lbl.style.top = y + 'px';
+            lbl.className = 'absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-sm font-bold ' +
+              (isSelected ? 'text-white' : 'text-slate-800');
+            lbl.textContent = String(h);
+            layer.appendChild(lbl);
+          }
+        } else {
+          const angleDeg = state.tempTime.minute * 6;
+          hand.style.transform = 'translate(-50%, -100%) rotate(' + angleDeg + 'deg)';
+          const onFiveMark = (state.tempTime.minute % 5 === 0);
+          if (onFiveMark) innerDot.classList.add('hidden');
+          else innerDot.classList.remove('hidden');
+
+          for (let i = 0; i < 12; i++) {
+            const mVal = i * 5;
+            const rad = (i * 30 - 90) * (Math.PI / 180);
+            const x = center + radius * Math.cos(rad);
+            const y = center + radius * Math.sin(rad);
+            const isSelected = (state.tempTime.minute === mVal);
+            const lbl = document.createElement('div');
+            lbl.style.left = x + 'px';
+            lbl.style.top = y + 'px';
+            lbl.className = 'absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-sm font-bold ' +
+              (isSelected ? 'text-white' : 'text-slate-800');
+            lbl.textContent = pad2(mVal);
+            layer.appendChild(lbl);
+          }
+        }
+      }
+
+      function updateClockFromPointer(clientX, clientY) {
+        const dial = document.getElementById('clockDial');
+        const rect = dial.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        let deg = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+        if (deg < 0) deg += 360;
+
+        if (state.clockMode === 'hour') {
+          let h = Math.round(deg / 30) % 12;
+          if (h === 0) h = 12;
+          state.tempTime.hour12 = h;
+        } else {
+          let m = Math.round(deg / 6) % 60;
+          state.tempTime.minute = m;
+        }
+        renderTimePickerModal();
+      }
+
+      function setupClockDialEvents() {
+        const dial = document.getElementById('clockDial');
+        let isDragging = false;
+
+        dial.addEventListener('pointerdown', function (e) {
+          isDragging = true;
+          try { dial.setPointerCapture(e.pointerId); } catch (err) {}
+          updateClockFromPointer(e.clientX, e.clientY);
+        });
+
+        dial.addEventListener('pointermove', function (e) {
+          if (!isDragging) return;
+          updateClockFromPointer(e.clientX, e.clientY);
+        });
+
+        function finishDrag(e) {
+          if (!isDragging) return;
+          isDragging = false;
+          try { dial.releasePointerCapture(e.pointerId); } catch (err) {}
+          // Auto-advance from Hour to Minute just like Android Material Clock
+          if (state.clockMode === 'hour') {
+            state.clockMode = 'minute';
+            renderTimePickerModal();
+          }
+        }
+
+        dial.addEventListener('pointerup', finishDrag);
+        dial.addEventListener('pointercancel', function () { isDragging = false; });
+      }
+
+      function confirmTimeSelection() {
+        if (!state.activeTimeTarget) return;
+        const target = state.activeTimeTarget;
+        state[target] = { ...state.tempTime };
+        if (target === 'meterRestoredTime') {
+          state.meterTime = { ...state.meterRestoredTime };
+        }
+        closeTimePicker();
+        renderMeterFormState();
+      }
+
+      function openConfirmModal(title, message, onAccept) {
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMessage').textContent = message;
+        state.confirmCallback = onAccept;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        state.confirmCallback = null;
+      }
+
+      // ==================== TAB 3: TIME ADDITION CALCULATOR ====================
+      function createCalcRow(hoursVal, minutesVal) {
+        return {
+          id: 'row_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+          hours: hoursVal !== undefined ? String(hoursVal) : '',
+          minutes: minutesVal !== undefined ? String(minutesVal) : ''
+        };
+      }
+
+      function renderCalculatorRows() {
+        const container = document.getElementById('calcRowsContainer');
+        container.innerHTML = '';
+
+        state.calcRows.forEach(function (row, index) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'grid grid-cols-12 gap-1.5 items-center';
+
+          const idxCol = document.createElement('div');
+          idxCol.className = 'col-span-1 text-xs font-semibold text-slate-400 text-center';
+          idxCol.textContent = String(index + 1);
+
+          const hoursCol = document.createElement('div');
+          hoursCol.className = 'col-span-5';
+          const inputHours = document.createElement('input');
+          inputHours.type = 'number';
+          inputHours.min = '0';
+          inputHours.step = '1';
+          inputHours.placeholder = 'Hours';
+          inputHours.value = row.hours;
+          inputHours.setAttribute('aria-label', 'Hours row ' + (index + 1));
+          inputHours.className = 'w-full bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none';
+          inputHours.addEventListener('input', function (e) {
+            const cleaned = e.target.value.replace(/[^0-9]/g, '');
+            if (e.target.value !== cleaned) e.target.value = cleaned;
+            row.hours = cleaned;
+            saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+            updateCalculatorTotalDisplay();
+          });
+          hoursCol.appendChild(inputHours);
+
+          const minutesCol = document.createElement('div');
+          minutesCol.className = 'col-span-5';
+          const inputMinutes = document.createElement('input');
+          inputMinutes.type = 'number';
+          inputMinutes.min = '0';
+          inputMinutes.step = '1';
+          inputMinutes.placeholder = 'Minutes';
+          inputMinutes.value = row.minutes;
+          inputMinutes.setAttribute('aria-label', 'Minutes row ' + (index + 1));
+          inputMinutes.className = 'w-full bg-slate-50 border border-slate-300 focus:border-slate-900 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none';
+          inputMinutes.addEventListener('input', function (e) {
+            const cleaned = e.target.value.replace(/[^0-9]/g, '');
+            if (e.target.value !== cleaned) e.target.value = cleaned;
+            row.minutes = cleaned;
+            saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+            updateCalculatorTotalDisplay();
+          });
+          minutesCol.appendChild(inputMinutes);
+
+          const actionCol = document.createElement('div');
+          actionCol.className = 'col-span-1 flex justify-end';
+          const btnRemove = document.createElement('button');
+          btnRemove.type = 'button';
+          btnRemove.className = 'p-1 rounded text-slate-400 hover:text-rose-600 transition';
+          btnRemove.setAttribute('aria-label', 'Delete row ' + (index + 1));
+          btnRemove.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+              '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />' +
+            '</svg>';
+          btnRemove.addEventListener('click', function () {
+            if (state.calcRows.length <= 1) {
+              state.calcRows[0].hours = '';
+              state.calcRows[0].minutes = '';
+            } else {
+              state.calcRows = state.calcRows.filter(function (r) { return r.id !== row.id; });
+            }
+            saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+            renderCalculatorRows();
+            updateCalculatorTotalDisplay();
+          });
+          actionCol.appendChild(btnRemove);
+
+          rowEl.appendChild(idxCol);
+          rowEl.appendChild(hoursCol);
+          rowEl.appendChild(minutesCol);
+          rowEl.appendChild(actionCol);
+          container.appendChild(rowEl);
+        });
+
+        updateCalculatorTotalDisplay();
+      }
+
+      function updateCalculatorTotalDisplay() {
+        let sumHours = 0;
+        let sumMinutes = 0;
+
+        state.calcRows.forEach(function (row) {
+          const h = parseInt(row.hours, 10);
+          const m = parseInt(row.minutes, 10);
+          if (!isNaN(h) && h > 0) sumHours += h;
+          if (!isNaN(m) && m > 0) sumMinutes += m;
+        });
+
+        const totalMinutesAll = sumHours * 60 + sumMinutes;
+        document.getElementById('calcTotalDisplay').textContent = formatCalculatorTotal(totalMinutesAll);
+      }
+
+      // ==================== TAB 1 & 2: GENERATOR RUN TIME (500 kVA & 1000 kVA) ====================
+      function resetMeterFormToCurrent() {
+        const today = getTodayDateObj();
+        const nowTime = getCurrentTimeObj();
+        state.meterDate = { ...today };
+        state.meterTime = { ...nowTime };
+        state.meterCutDate = { ...today };
+        state.meterCutTime = { ...nowTime };
+        state.meterRestoredDate = { ...today };
+        state.meterRestoredTime = { ...nowTime };
+        state.editingMeterId = null;
+        const inputEl = document.getElementById('inputMeterReading');
+        if (inputEl) inputEl.value = '';
+        const alertEl = document.getElementById('meterValidationAlert');
+        if (alertEl) alertEl.classList.add('hidden');
+        renderMeterFormState();
+      }
+
+      function evaluateMeterCutDuration() {
+        if (!state.meterCutDate || !state.meterCutTime || !state.meterRestoredDate || !state.meterRestoredTime) {
+          return { status: 'incomplete', diffMinutes: 0 };
+        }
+        const sMs = toTimestampMs(state.meterCutDate, state.meterCutTime);
+        const eMs = toTimestampMs(state.meterRestoredDate, state.meterRestoredTime);
+        const diffMinutes = Math.round((eMs - sMs) / 60000);
+        if (diffMinutes < 0) return { status: 'invalid_negative', diffMinutes: diffMinutes };
+        return { status: 'valid', diffMinutes: diffMinutes, startMs: sMs, endMs: eMs };
+      }
+
+      function renderMeterFormState() {
+        document.getElementById('labelMeterDate').textContent = formatDateDisplay(state.meterDate);
+        document.getElementById('labelMeterTime').textContent = formatTimeDisplay(state.meterTime);
+
+        document.getElementById('labelMeterCutDate').textContent = formatDateDisplay(state.meterCutDate);
+        document.getElementById('labelMeterCutTime').textContent = formatTimeDisplay(state.meterCutTime);
+        document.getElementById('labelMeterRestoredDate').textContent = formatDateDisplay(state.meterRestoredDate);
+        document.getElementById('labelMeterRestoredTime').textContent = formatTimeDisplay(state.meterRestoredTime);
+
+        const cutPill = document.getElementById('meterCutDurationPill');
+        if (cutPill) {
+          const cEval = evaluateMeterCutDuration();
+          if (cEval.status === 'invalid_negative') {
+            cutPill.textContent = 'Invalid Off/On';
+            cutPill.className = 'px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 whitespace-nowrap';
+          } else {
+            cutPill.textContent = 'Cut: ' + formatDurationShort(cEval.diffMinutes);
+            cutPill.className = 'px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-800 whitespace-nowrap';
+          }
+        }
+
+        const modeBar = document.getElementById('meterActiveModeBar');
+        const genTitle = document.getElementById('meterActiveGenTitle');
+        const divBadge = document.getElementById('meterActiveDivisionBadge');
+        const inputEl = document.getElementById('inputMeterReading');
+
+        if (state.activeMeterGen === GEN_1000) {
+          modeBar.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200';
+          genTitle.className = 'text-xs font-extrabold text-amber-800';
+          genTitle.textContent = '1000 kVA';
+          divBadge.className = 'text-xs font-semibold text-amber-700';
+          divBadge.textContent = '1 Hour = 10 Parts (0.1 = 6m)';
+          inputEl.step = '0.1';
+          inputEl.placeholder = '737.4';
+        } else {
+          modeBar.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200';
+          genTitle.className = 'text-xs font-extrabold text-blue-800';
+          genTitle.textContent = '500 kVA';
+          divBadge.className = 'text-xs font-semibold text-blue-700';
+          divBadge.textContent = '1 Hour = 100 Parts (0.01 = 36s)';
+          inputEl.step = '0.01';
+          inputEl.placeholder = '737.46';
+        }
+
+        const editBanner = document.getElementById('meterEditBanner');
+        const btnSaveLabel = document.getElementById('btnSaveMeterReadingLabel');
+        if (state.editingMeterId) {
+          editBanner.classList.remove('hidden');
+          btnSaveLabel.textContent = 'Update Reading';
+        } else {
+          editBanner.classList.add('hidden');
+          btnSaveLabel.textContent = 'Save Reading';
+        }
+
+        updateMeterLiveConversion();
+      }
+
+      function updateMeterLiveConversion() {
+        const rawVal = document.getElementById('inputMeterReading').value;
+        const displayEl = document.getElementById('meterLiveConvertedDisplay');
+        if (rawVal === '' || isNaN(Number(rawVal)) || Number(rawVal) < 0) {
+          displayEl.textContent = '0h 0m 0s';
+          return;
+        }
+        const num = Number(rawVal);
+        const normalizedVal = state.activeMeterGen === GEN_1000
+          ? Math.round(num * 10) / 10
+          : Math.round(num * 100) / 100;
+        displayEl.textContent = formatHMSCompact(normalizedVal);
+      }
+
+      function recomputeMeterLogDifferencesForGen(genType) {
+        const targetGen = genType || state.activeMeterGen;
+        const sourceArr = targetGen === GEN_1000 ? state.meterLogs1000 : state.meterLogs500;
+
+        const asc = sourceArr.slice().sort(function (a, b) {
+          if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+          return a.reading - b.reading;
+        });
+
+        for (let i = 0; i < asc.length; i++) {
+          const cur = asc[i];
+          if (i === 0) {
+            cur.prevReading = null;
+            cur.diffDecimal = 0;
+          } else {
+            const prev = asc[i - 1];
+            cur.prevReading = prev.reading;
+            const rawDiff = Number((cur.reading - prev.reading).toFixed(4));
+            cur.diffDecimal = rawDiff > 0 ? rawDiff : 0;
+          }
+        }
+
+        const reversed = asc.reverse();
+        if (targetGen === GEN_1000) {
+          state.meterLogs1000 = reversed;
+          saveToStorage(STORAGE_KEY_METER_LOGS_1000, state.meterLogs1000);
+        } else {
+          state.meterLogs500 = reversed;
+          saveToStorage(STORAGE_KEY_METER_LOGS_500, state.meterLogs500);
+        }
+      }
+
+      function showMeterValidationError(msg) {
+        const alertEl = document.getElementById('meterValidationAlert');
+        const textEl = document.getElementById('meterValidationText');
+        textEl.textContent = msg;
+        alertEl.classList.remove('hidden');
+      }
+
+      function handleSaveMeterReading() {
+        const rawStr = document.getElementById('inputMeterReading').value.trim();
+        const is1000 = state.activeMeterGen === GEN_1000;
+        if (!rawStr || isNaN(Number(rawStr)) || Number(rawStr) < 0) {
+          showMeterValidationError(is1000 ? 'Enter valid meter reading (e.g. 737.4)' : 'Enter valid meter reading (e.g. 737.46)');
+          return;
+        }
+
+        const cEval = evaluateMeterCutDuration();
+        if (cEval.status === 'invalid_negative') {
+          showMeterValidationError('Power Restored Date & Time cannot be earlier than Power Cut Date & Time.');
+          return;
+        }
+        let powerCutObj = null;
+        if (cEval.status === 'valid' && cEval.diffMinutes > 0) {
+          powerCutObj = {
+            cutDate: { ...state.meterCutDate },
+            cutTime: { ...state.meterCutTime },
+            restoredDate: { ...state.meterRestoredDate },
+            restoredTime: { ...state.meterRestoredTime },
+            startMs: cEval.startMs,
+            endMs: cEval.endMs,
+            durationMinutes: cEval.diffMinutes
+          };
+        }
+
+        const readingVal = is1000
+          ? Math.round(Number(rawStr) * 10) / 10
+          : Math.round(Number(rawStr) * 100) / 100;
+        const tsMs = toTimestampMs(state.meterDate, state.meterTime);
+
+        let existingConsumption = '';
+        if (state.editingMeterId) {
+          const prevLog = getActiveMeterLogs().find(function (m) { return m.id === state.editingMeterId; });
+          if (prevLog && prevLog.consumption !== undefined && prevLog.consumption !== null) {
+            existingConsumption = String(prevLog.consumption);
+          }
+        }
+        const payload = {
+          id: state.editingMeterId || ('meter_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)),
+          date: { ...state.meterDate },
+          time: { ...state.meterTime },
+          timestampMs: tsMs,
+          reading: readingVal,
+          prevReading: null,
+          diffDecimal: 0,
+          powerCut: powerCutObj,
+          consumption: existingConsumption,
+          updatedAt: Date.now()
+        };
+
+        const activeLogs = getActiveMeterLogs();
+        if (state.editingMeterId) {
+          const idx = activeLogs.findIndex(function (m) { return m.id === state.editingMeterId; });
+          if (idx !== -1) {
+            activeLogs[idx] = payload;
+          } else {
+            activeLogs.push(payload);
+          }
+          showToast('Updated (' + state.activeMeterGen + ')');
+        } else {
+          activeLogs.push(payload);
+          showToast('Saved (' + state.activeMeterGen + ')');
+        }
+
+        recomputeMeterLogDifferencesForGen(state.activeMeterGen);
+        resetMeterFormToCurrent();
+        renderMeterSummariesAndLogs();
+        renderLargeRecordsView();
+      }
+
+      function getWeekStartDateKey(dObj) {
+        const jsDate = new Date(dObj.year, dObj.month - 1, dObj.day);
+        const dayOfWeek = jsDate.getDay();
+        jsDate.setDate(jsDate.getDate() - dayOfWeek);
+        return toDateKey({
+          year: jsDate.getFullYear(),
+          month: jsDate.getMonth() + 1,
+          day: jsDate.getDate()
+        });
+      }
+
+      function formatWeekRangeLabel(weekStartKey) {
+        const parts = weekStartKey.split('-');
+        const startJs = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        const endJs = new Date(startJs.getFullYear(), startJs.getMonth(), startJs.getDate() + 6);
+        const sDay = pad2(startJs.getDate()) + ' ' + MONTHS_SHORT[startJs.getMonth()];
+        const eDay = pad2(endJs.getDate()) + ' ' + MONTHS_SHORT[endJs.getMonth()];
+        return sDay + ' - ' + eDay;
+      }
+
+      function setMeterSummaryMode(mode) {
+        state.meterSummaryMode = mode;
+        const tabs = [
+          { mode: 'DAILY', id: 'meterSummaryTabDaily' },
+          { mode: 'WEEKLY', id: 'meterSummaryTabWeekly' },
+          { mode: 'MONTHLY', id: 'meterSummaryTabMonthly' }
+        ];
+        tabs.forEach(function (t) {
+          const btn = document.getElementById(t.id);
+          btn.className = t.mode === mode
+            ? 'py-1.5 px-2 rounded-md text-xs font-bold transition bg-white text-slate-900 shadow-sm'
+            : 'py-1.5 px-2 rounded-md text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        });
+        renderMeterSummariesAndLogs();
+      }
+
+      function renderMeterSummariesAndLogs() {
+        const selectEl = document.getElementById('selectMeterSummaryPeriod');
+        const prevVal = selectEl.value;
+        const today = getTodayDateObj();
+        const activeLogs = getActiveMeterLogs();
+
+        const periodSet = new Set();
+        if (state.meterSummaryMode === 'DAILY') {
+          periodSet.add(toDateKey(today));
+          activeLogs.forEach(function (m) { periodSet.add(toDateKey(m.date)); });
+        } else if (state.meterSummaryMode === 'WEEKLY') {
+          periodSet.add(getWeekStartDateKey(today));
+          activeLogs.forEach(function (m) { periodSet.add(getWeekStartDateKey(m.date)); });
+        } else {
+          periodSet.add(toMonthKey(today));
+          activeLogs.forEach(function (m) { periodSet.add(toMonthKey(m.date)); });
+        }
+
+        const sortedKeys = Array.from(periodSet).sort().reverse();
+        selectEl.innerHTML = '';
+        sortedKeys.forEach(function (k) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          if (state.meterSummaryMode === 'DAILY') opt.textContent = formatDateKeyDisplay(k);
+          else if (state.meterSummaryMode === 'WEEKLY') opt.textContent = formatWeekRangeLabel(k);
+          else opt.textContent = formatMonthKeyDisplay(k);
+          selectEl.appendChild(opt);
+        });
+
+        selectEl.value = (prevVal && periodSet.has(prevVal)) ? prevVal : sortedKeys[0];
+        updateMeterSummaryCardDisplay();
+        renderMeterLogsList();
+      }
+
+      function updateMeterSummaryCardDisplay() {
+        const selectedKey = document.getElementById('selectMeterSummaryPeriod').value;
+        const activeLogs = getActiveMeterLogs();
+        const ascLogs = activeLogs.slice().reverse().filter(function (m) {
+          if (state.meterSummaryMode === 'DAILY') return toDateKey(m.date) === selectedKey;
+          if (state.meterSummaryMode === 'WEEKLY') return getWeekStartDateKey(m.date) === selectedKey;
+          return toMonthKey(m.date) === selectedKey;
+        });
+
+        const runTimeValEl = document.getElementById('meterSummaryRunTimeValue');
+        const cutTimeValEl = document.getElementById('meterSummaryCutTimeValue');
+        const startReadingEl = document.getElementById('meterSummaryStartReading');
+        const endReadingEl = document.getElementById('meterSummaryEndReading');
+
+        if (ascLogs.length === 0) {
+          runTimeValEl.textContent = '0h 0m 0s';
+          cutTimeValEl.textContent = '0h 0m';
+          startReadingEl.textContent = '--';
+          endReadingEl.textContent = '--';
+          return;
+        }
+
+        let sumDiffDecimal = 0;
+        let sumCutMins = 0;
+        ascLogs.forEach(function (m) {
+          sumDiffDecimal += (m.diffDecimal || 0);
+          if (m.powerCut) sumCutMins += (m.powerCut.durationMinutes || 0);
+        });
+        sumDiffDecimal = Math.round(sumDiffDecimal * 1000) / 1000;
+
+        const firstLog = ascLogs[0];
+        const lastLog = ascLogs[ascLogs.length - 1];
+        const startVal = firstLog.prevReading !== null && firstLog.prevReading !== undefined
+          ? firstLog.prevReading
+          : firstLog.reading;
+        const endVal = lastLog.reading;
+
+        runTimeValEl.textContent = formatHMSCompact(sumDiffDecimal);
+        cutTimeValEl.textContent = formatDurationShort(sumCutMins);
+        startReadingEl.textContent = formatMeterReadingNumber(startVal, state.activeMeterGen);
+        endReadingEl.textContent = formatMeterReadingNumber(endVal, state.activeMeterGen);
+      }
+
+      function renderMeterLogsList() {
+        const container = document.getElementById('meterRecordsListContainer');
+        const toolbarRow = document.getElementById('meterToolbarRow');
+        container.innerHTML = '';
+
+        const activeLogs = getActiveMeterLogs();
+
+        if (activeLogs.length === 0) {
+          toolbarRow.classList.add('hidden');
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'py-4 text-center text-xs text-slate-400';
+          emptyDiv.textContent = 'No readings';
+          container.appendChild(emptyDiv);
+          return;
+        }
+
+        toolbarRow.classList.remove('hidden');
+
+        const table = document.createElement('table');
+        table.className = 'w-full text-left border-collapse';
+        table.innerHTML =
+          '<thead>' +
+            '<tr class="bg-slate-100 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">' +
+              '<th class="py-2 px-1">#</th>' +
+              '<th class="py-2 px-1">Off / On &amp; Cut</th>' +
+              '<th class="py-2 px-1">Meter</th>' +
+              '<th class="py-2 px-1">Run Time</th>' +
+              '<th class="py-2 px-1 text-right">Consumption</th>' +
+            '</tr>' +
+          '</thead>';
+
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-slate-200 text-xs';
+
+        const subColor = state.activeMeterGen === GEN_1000 ? 'text-amber-700' : 'text-blue-600';
+        const ascLogs = activeLogs.slice().reverse();
+
+        ascLogs.forEach(function (log, idx) {
+          const serialNum = idx + 1;
+          const isEditingThis = state.editingMeterId === log.id;
+          const tr = document.createElement('tr');
+          tr.className = (isEditingThis ? 'bg-amber-50' : 'bg-white hover:bg-slate-50') + ' select-none';
+
+          // Long-press (500ms) or right-click opens Edit / Delete modal
+          let pressTimer = null;
+          let startX = 0;
+          let startY = 0;
+
+          function clearPressTimer() {
+            if (pressTimer) {
+              clearTimeout(pressTimer);
+              pressTimer = null;
+            }
+          }
+
+          tr.addEventListener('touchstart', function (e) {
+            if (e.target && e.target.tagName === 'INPUT') return;
+            if (!e.touches || e.touches.length !== 1) {
+              clearPressTimer();
+              return;
+            }
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+            clearPressTimer();
+            pressTimer = setTimeout(function () {
+              pressTimer = null;
+              openRowActionModal(log.id, serialNum);
+            }, 500);
+          }, { passive: true });
+
+          tr.addEventListener('touchmove', function (e) {
+            if (!pressTimer || !e.touches || e.touches.length !== 1) return;
+            const dx = Math.abs(e.touches[0].clientX - startX);
+            const dy = Math.abs(e.touches[0].clientY - startY);
+            if (dx > 10 || dy > 10) clearPressTimer();
+          }, { passive: true });
+
+          tr.addEventListener('touchend', clearPressTimer, { passive: true });
+          tr.addEventListener('touchcancel', clearPressTimer, { passive: true });
+
+          tr.addEventListener('mousedown', function (e) {
+            if (e.button !== 0 || (e.target && e.target.tagName === 'INPUT')) return;
+            clearPressTimer();
+            pressTimer = setTimeout(function () {
+              pressTimer = null;
+              openRowActionModal(log.id, serialNum);
+            }, 500);
+          });
+          tr.addEventListener('mouseup', clearPressTimer);
+          tr.addEventListener('mouseleave', clearPressTimer);
+          tr.addEventListener('contextmenu', function (e) {
+            if (e.target && e.target.tagName === 'INPUT') return;
+            e.preventDefault();
+            clearPressTimer();
+            openRowActionModal(log.id, serialNum);
+          });
+
+          const tdSerial = document.createElement('td');
+          tdSerial.className = 'py-2 px-1 whitespace-nowrap align-middle font-extrabold text-slate-500 text-[11px]';
+          tdSerial.textContent = String(serialNum);
+
+          const tdDate = document.createElement('td');
+          tdDate.className = 'py-2 px-1 whitespace-nowrap align-middle';
+          if (log.powerCut) {
+            tdDate.innerHTML =
+              '<div class="font-bold text-red-600 text-[10px] leading-tight">▼ ' + formatDateShort(log.powerCut.cutDate) + ' ' + formatTimeDisplay(log.powerCut.cutTime) + '</div>' +
+              '<div class="font-bold text-emerald-700 text-[10px] leading-tight mt-0.5">▲ ' + formatDateShort(log.powerCut.restoredDate) + ' ' + formatTimeDisplay(log.powerCut.restoredTime) + '</div>' +
+              '<div class="inline-block mt-0.5 px-1 rounded bg-slate-100 text-[10px] font-extrabold text-slate-700">Cut: ' + formatDurationShort(log.powerCut.durationMinutes) + '</div>';
+          } else {
+            tdDate.innerHTML =
+              '<div class="font-bold text-slate-800 text-[11px] leading-tight">' + formatDateShort(log.date) + '</div>' +
+              '<div class="text-[10px] text-slate-500 leading-tight mt-0.5">' + formatTimeDisplay(log.time) + '</div>';
+          }
+
+          const tdMeter = document.createElement('td');
+          tdMeter.className = 'py-2 px-1 whitespace-nowrap align-middle';
+          tdMeter.innerHTML =
+            '<div class="font-extrabold text-slate-900 text-xs leading-tight">' + formatMeterReadingNumber(log.reading, state.activeMeterGen) + '</div>' +
+            '<div class="text-[10px] font-semibold ' + subColor + ' leading-tight mt-0.5">' + formatHMSCompact(log.reading) + '</div>';
+
+          const tdRun = document.createElement('td');
+          tdRun.className = 'py-2 px-1 whitespace-nowrap align-middle';
+          if (log.prevReading === null) {
+            tdRun.innerHTML = '<span class="text-[11px] font-bold text-slate-400">Start</span>';
+          } else {
+            tdRun.innerHTML = '<span class="font-extrabold text-[11px] text-emerald-700">+' + formatHMSCompact(log.diffDecimal) + '</span>';
+          }
+
+          // Editable Consumption Input (Blank by default)
+          const tdCons = document.createElement('td');
+          tdCons.className = 'py-1.5 px-1 whitespace-nowrap align-middle text-right';
+          const inputCons = document.createElement('input');
+          inputCons.type = 'number';
+          inputCons.step = 'any';
+          inputCons.min = '0';
+          inputCons.inputMode = 'decimal';
+          inputCons.setAttribute('aria-label', 'Consumption row ' + serialNum);
+          inputCons.value = (log.consumption !== undefined && log.consumption !== null) ? String(log.consumption) : '';
+          inputCons.className = 'w-14 text-right bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-md px-1.5 py-1 text-xs font-bold text-slate-900 focus:outline-none';
+          inputCons.addEventListener('input', function (e) {
+            log.consumption = e.target.value;
+            if (state.activeMeterGen === GEN_1000) {
+              saveToStorage(STORAGE_KEY_METER_LOGS_1000, state.meterLogs1000);
+            } else {
+              saveToStorage(STORAGE_KEY_METER_LOGS_500, state.meterLogs500);
+            }
+            updateConsumptionTotalFooter();
+          });
+          tdCons.appendChild(inputCons);
+
+          tr.appendChild(tdSerial);
+          tr.appendChild(tdDate);
+          tr.appendChild(tdMeter);
+          tr.appendChild(tdRun);
+          tr.appendChild(tdCons);
+          tbody.appendChild(tr);
+        });
+
+        const tfoot = document.createElement('tfoot');
+        tfoot.innerHTML =
+          '<tr class="bg-slate-100 border-t-2 border-slate-300">' +
+            '<td colspan="4" class="py-2.5 px-2 text-right text-xs font-extrabold uppercase text-slate-700">Total Consumption:</td>' +
+            '<td id="meterConsumptionTotalCell" class="py-2.5 px-1.5 text-right text-sm font-extrabold text-blue-700 whitespace-nowrap">0</td>' +
+          '</tr>';
+
+        table.appendChild(tbody);
+        table.appendChild(tfoot);
+        container.appendChild(table);
+        updateConsumptionTotalFooter();
+      }
+
+      function formatConsumptionTotal(val) {
+        const rounded = Math.round((Number(val) || 0) * 1000) / 1000;
+        return String(rounded);
+      }
+
+      function updateConsumptionTotalFooter() {
+        const cell = document.getElementById('meterConsumptionTotalCell');
+        if (!cell) return;
+        const activeLogs = getActiveMeterLogs();
+        let sum = 0;
+        activeLogs.forEach(function (m) {
+          const v = parseFloat(m.consumption);
+          if (!isNaN(v)) sum += v;
+        });
+        cell.textContent = formatConsumptionTotal(sum);
+      }
+
+      function openRowActionModal(logId, serialNum) {
+        const activeLogs = getActiveMeterLogs();
+        const log = activeLogs.find(function (m) { return m.id === logId; });
+        if (!log) return;
+        state.activeActionLogId = logId;
+        document.getElementById('rowActionTitle').textContent = '#' + serialNum + ' • ' + state.activeMeterGen;
+        document.getElementById('rowActionSubtitle').textContent =
+          formatMeterReadingNumber(log.reading, state.activeMeterGen) + ' (' + formatDateDisplay(log.date) + ' ' + formatTimeDisplay(log.time) + ')';
+        document.getElementById('rowActionModal').classList.remove('hidden');
+      }
+
+      function closeRowActionModal() {
+        document.getElementById('rowActionModal').classList.add('hidden');
+        state.activeActionLogId = null;
+      }
+
+      function startEditingMeterLog(logId) {
+        const activeLogs = getActiveMeterLogs();
+        const log = activeLogs.find(function (m) { return m.id === logId; });
+        if (!log) return;
+        state.editingMeterId = log.id;
+        state.meterDate = { ...log.date };
+        state.meterTime = { ...log.time };
+        if (log.powerCut) {
+          state.meterCutDate = { ...log.powerCut.cutDate };
+          state.meterCutTime = { ...log.powerCut.cutTime };
+          state.meterRestoredDate = { ...log.powerCut.restoredDate };
+          state.meterRestoredTime = { ...log.powerCut.restoredTime };
+        } else {
+          state.meterCutDate = { ...log.date };
+          state.meterCutTime = { ...log.time };
+          state.meterRestoredDate = { ...log.date };
+          state.meterRestoredTime = { ...log.time };
+        }
+        document.getElementById('inputMeterReading').value = formatMeterReadingNumber(log.reading, state.activeMeterGen);
+        renderMeterFormState();
+        renderMeterLogsList();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function deleteMeterLogById(logId) {
+        const filtered = getActiveMeterLogs().filter(function (m) { return m.id !== logId; });
+        setActiveMeterLogs(filtered);
+        if (state.editingMeterId === logId) {
+          resetMeterFormToCurrent();
+        }
+        recomputeMeterLogDifferencesForGen(state.activeMeterGen);
+        renderMeterSummariesAndLogs();
+        renderLargeRecordsView();
+        showToast('Deleted');
+      }
+
+      // ==================== STRICT TWO-FINGER ONLY TOUCH GESTURE ====================
+      function setupTwoFingerTouchGesture() {
+        let twoFingerTimer = null;
+        let multiTouchInvalidated = false;
+
+        window.addEventListener('touchstart', function (e) {
+          if (!e.touches) return;
+          const count = e.touches.length;
+
+          if (count > 2) {
+            multiTouchInvalidated = true;
+            if (twoFingerTimer) {
+              clearTimeout(twoFingerTimer);
+              twoFingerTimer = null;
+            }
+            return;
+          }
+
+          if (count === 1) {
+            multiTouchInvalidated = false;
+            return;
+          }
+
+          if (count === 2 && !multiTouchInvalidated && state.activeTab !== 'time-calc') {
+            const t1 = e.touches[0];
+            const t2 = e.touches[1];
+            const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            if (dist >= 20) {
+              if (twoFingerTimer) clearTimeout(twoFingerTimer);
+              twoFingerTimer = setTimeout(function () {
+                twoFingerTimer = null;
+                if (!multiTouchInvalidated) {
+                  const overlay = document.getElementById('largeRecordsOverlay');
+                  if (overlay && overlay.classList.contains('hidden')) {
+                    openLargeRecordsView();
+                  }
+                }
+              }, 90);
+            }
+          }
+        }, { passive: true });
+
+        window.addEventListener('touchend', function (e) {
+          if (!e.touches || e.touches.length === 0) {
+            multiTouchInvalidated = false;
+          }
+        }, { passive: true });
+      }
+
+      // ==================== INIT ====================
+      function initApp() {
+        setupProgressiveWebApp();
+        populateYearAndMonthSelects();
+        setupTwoFingerTouchGesture();
+
+        const storedCalcRows = loadFromStorage(STORAGE_KEY_CALC_ROWS, null);
+        if (Array.isArray(storedCalcRows) && storedCalcRows.length > 0) {
+          state.calcRows = storedCalcRows;
+        } else {
+          state.calcRows = [
+            createCalcRow('', ''),
+            createCalcRow('', '')
+          ];
+          saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+        }
+
+        const storedMeterLogs500 = loadFromStorage(STORAGE_KEY_METER_LOGS_500, null);
+        if (Array.isArray(storedMeterLogs500)) {
+          state.meterLogs500 = storedMeterLogs500;
+          recomputeMeterLogDifferencesForGen(GEN_500);
+        } else {
+          state.meterLogs500 = [];
+        }
+
+        const storedMeterLogs1000 = loadFromStorage(STORAGE_KEY_METER_LOGS_1000, null);
+        if (Array.isArray(storedMeterLogs1000)) {
+          state.meterLogs1000 = storedMeterLogs1000;
+          recomputeMeterLogDifferencesForGen(GEN_1000);
+        } else {
+          state.meterLogs1000 = [];
+        }
+
+        // Seamless one-time migration if legacy Power Cut Records exist in localStorage
+        const legacyStoredRecords = loadFromStorage(LEGACY_STORAGE_KEY_RECORDS, null);
+        if (Array.isArray(legacyStoredRecords) && legacyStoredRecords.length > 0) {
+          autoMergeLegacyRecordsIntoMeterLogs(legacyStoredRecords, GEN_500);
+          autoMergeLegacyRecordsIntoMeterLogs(legacyStoredRecords, GEN_1000);
+        }
+
+        resetMeterFormToCurrent();
+
+        // Main 3 Tabs: 500 kVA -> 1000 kVA -> Time Addition Calculator
+        document.getElementById('tabBtnGensetMeter').addEventListener('click', function () {
+          switchTab('genset-500');
+        });
+        document.getElementById('tabBtnGenset1000').addEventListener('click', function () {
+          switchTab('genset-1000');
+        });
+        document.getElementById('tabBtnTimeCalc').addEventListener('click', function () {
+          switchTab('time-calc');
+        });
+
+        // Unified Top Header JSON Backup & Restore
+        document.getElementById('btnDownloadJson').addEventListener('click', handleDownloadJson);
+        document.getElementById('btnUploadJson').addEventListener('click', function () {
+          const fileInput = document.getElementById('inputJsonFile');
+          fileInput.value = '';
+          fileInput.click();
+        });
+        document.getElementById('inputJsonFile').addEventListener('change', function (e) {
+          if (e.target.files && e.target.files[0]) {
+            handleUploadJsonFile(e.target.files[0]);
+          }
+        });
+
+        // Fullscreen Large View & PDF Listeners
+        document.getElementById('btnCloseLargeRecords').addEventListener('click', closeLargeRecordsView);
+        document.getElementById('btnDownloadPdf').addEventListener('click', handleDownloadPdf);
+        document.getElementById('btnOpenMeterPdfView').addEventListener('click', openLargeRecordsView);
+
+        // Tab 1 & 2: Generator Run Time + Power Cut Listeners
+        document.getElementById('btnMeterDate').addEventListener('click', function () {
+          openDatePicker('meterDate');
+        });
+        document.getElementById('btnMeterTime').addEventListener('click', function () {
+          openTimePicker('meterTime');
+        });
+        document.getElementById('btnMeterCutDate').addEventListener('click', function () {
+          openDatePicker('meterCutDate');
+        });
+        document.getElementById('btnMeterCutTime').addEventListener('click', function () {
+          openTimePicker('meterCutTime');
+        });
+        document.getElementById('btnMeterRestoredDate').addEventListener('click', function () {
+          openDatePicker('meterRestoredDate');
+        });
+        document.getElementById('btnMeterRestoredTime').addEventListener('click', function () {
+          openTimePicker('meterRestoredTime');
+        });
+        document.getElementById('inputMeterReading').addEventListener('input', function () {
+          document.getElementById('meterValidationAlert').classList.add('hidden');
+          updateMeterLiveConversion();
+        });
+        document.getElementById('btnSaveMeterReading').addEventListener('click', handleSaveMeterReading);
+        document.getElementById('btnClearMeterForm').addEventListener('click', function () {
+          resetMeterFormToCurrent();
+          showToast('Cleared');
+        });
+        document.getElementById('btnCancelMeterEdit').addEventListener('click', function () {
+          resetMeterFormToCurrent();
+          renderMeterLogsList();
+        });
+
+        document.getElementById('meterSummaryTabDaily').addEventListener('click', function () {
+          setMeterSummaryMode('DAILY');
+        });
+        document.getElementById('meterSummaryTabWeekly').addEventListener('click', function () {
+          setMeterSummaryMode('WEEKLY');
+        });
+        document.getElementById('meterSummaryTabMonthly').addEventListener('click', function () {
+          setMeterSummaryMode('MONTHLY');
+        });
+        document.getElementById('selectMeterSummaryPeriod').addEventListener('change', updateMeterSummaryCardDisplay);
+
+        document.getElementById('btnDeleteAllMeterRecords').addEventListener('click', function () {
+          openConfirmModal(
+            'Delete All ' + state.activeMeterGen + ' Readings?',
+            'All saved ' + state.activeMeterGen + ' generator readings will be removed.',
+            function () {
+              setActiveMeterLogs([]);
+              resetMeterFormToCurrent();
+              if (state.activeMeterGen === GEN_1000) {
+                saveToStorage(STORAGE_KEY_METER_LOGS_1000, []);
+              } else {
+                saveToStorage(STORAGE_KEY_METER_LOGS_500, []);
+              }
+              renderMeterSummariesAndLogs();
+              renderLargeRecordsView();
+              showToast('Deleted');
+            }
+          );
+        });
+
+        // Date Modal Listeners
+        document.getElementById('btnCloseDateModal').addEventListener('click', closeDatePicker);
+        document.getElementById('btnCancelDateModal').addEventListener('click', closeDatePicker);
+        document.getElementById('btnConfirmDateModal').addEventListener('click', confirmDateSelection);
+        document.getElementById('btnPrevDay').addEventListener('click', function () { shiftTempDateByDays(-1); });
+        document.getElementById('btnNextDay').addEventListener('click', function () { shiftTempDateByDays(1); });
+
+        document.getElementById('btnPrevMonth').addEventListener('click', function () {
+          state.calendarView.month -= 1;
+          if (state.calendarView.month < 1) {
+            state.calendarView.month = 12;
+            state.calendarView.year -= 1;
+          }
+          renderDatePickerModal();
+        });
+        document.getElementById('btnNextMonth').addEventListener('click', function () {
+          state.calendarView.month += 1;
+          if (state.calendarView.month > 12) {
+            state.calendarView.month = 1;
+            state.calendarView.year += 1;
+          }
+          renderDatePickerModal();
+        });
+
+        document.getElementById('dateModalMonthSelect').addEventListener('change', function (e) {
+          state.calendarView.month = parseInt(e.target.value, 10);
+          renderDatePickerModal();
+        });
+        document.getElementById('dateModalYearSelect').addEventListener('change', function (e) {
+          state.calendarView.year = parseInt(e.target.value, 10);
+          renderDatePickerModal();
+        });
+        document.getElementById('btnDateModalToday').addEventListener('click', function () {
+          const today = getTodayDateObj();
+          state.tempDate = { ...today };
+          state.calendarView = { year: today.year, month: today.month };
+          renderDatePickerModal();
+        });
+
+        // Android Clock Time Modal Listeners
+        setupClockDialEvents();
+        document.getElementById('btnCloseTimeModal').addEventListener('click', closeTimePicker);
+        document.getElementById('btnCancelTimeModal').addEventListener('click', closeTimePicker);
+        document.getElementById('btnConfirmTimeModal').addEventListener('click', confirmTimeSelection);
+
+        document.getElementById('btnClockModeHour').addEventListener('click', function () {
+          state.clockMode = 'hour';
+          renderTimePickerModal();
+        });
+        document.getElementById('btnClockModeMinute').addEventListener('click', function () {
+          state.clockMode = 'minute';
+          renderTimePickerModal();
+        });
+
+        document.getElementById('btnPeriodAM').addEventListener('click', function () {
+          state.tempTime.period = 'AM';
+          renderTimePickerModal();
+        });
+        document.getElementById('btnPeriodPM').addEventListener('click', function () {
+          state.tempTime.period = 'PM';
+          renderTimePickerModal();
+        });
+
+        document.getElementById('btnTimeNow').addEventListener('click', function () {
+          state.tempTime = getCurrentTimeObj();
+          renderTimePickerModal();
+        });
+
+        // Tab 3 Listeners (Time Addition Calculator)
+        document.getElementById('btnAddDurationRow').addEventListener('click', function () {
+          state.calcRows.push(createCalcRow('', ''));
+          saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+          renderCalculatorRows();
+        });
+
+        document.getElementById('btnClearAllCalc').addEventListener('click', function () {
+          state.calcRows = [
+            createCalcRow('', ''),
+            createCalcRow('', '')
+          ];
+          saveToStorage(STORAGE_KEY_CALC_ROWS, state.calcRows);
+          renderCalculatorRows();
+        });
+
+        // Long-Press Row Action Modal Listeners (Edit first, Delete second)
+        document.getElementById('btnRowActionEdit').addEventListener('click', function () {
+          const targetId = state.activeActionLogId;
+          closeRowActionModal();
+          if (targetId) startEditingMeterLog(targetId);
+        });
+        document.getElementById('btnRowActionDelete').addEventListener('click', function () {
+          const targetId = state.activeActionLogId;
+          closeRowActionModal();
+          if (!targetId) return;
+          const log = getActiveMeterLogs().find(function (m) { return m.id === targetId; });
+          if (!log) return;
+          openConfirmModal(
+            'Delete Reading?',
+            formatMeterReadingNumber(log.reading, state.activeMeterGen) + ' (' + formatDateDisplay(log.date) + ')',
+            function () {
+              deleteMeterLogById(log.id);
+            }
+          );
+        });
+        document.getElementById('btnRowActionCancel').addEventListener('click', closeRowActionModal);
+
+        // Confirm Modal Listeners
+        document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('btnConfirmAccept').addEventListener('click', function () {
+          if (typeof state.confirmCallback === 'function') {
+            state.confirmCallback();
+          }
+          closeConfirmModal();
+        });
+
+        switchTab('genset-500');
+        renderCalculatorRows();
+      }
+
+      window.addEventListener('DOMContentLoaded', initApp);
+    })();
+  </script>
+</body>
+</html>
